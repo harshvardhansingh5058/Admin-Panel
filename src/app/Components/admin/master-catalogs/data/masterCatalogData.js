@@ -1,0 +1,136 @@
+// ── Dummy seed data for Master Catalogs ───────────────────────────────────────
+
+export const slidersData = [
+  {
+    id: "SLD-001",
+    title: "Summer Sale — Up to 50% Off",
+    imageUrl: "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=400&q=80",
+    link: "/sale/summer",
+    order: 1,
+    status: "Active",
+    createdAt: "Jan 5, 2025",
+  },
+  {
+    id: "SLD-002",
+    title: "New Arrivals — Spring Collection",
+    imageUrl: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&q=80",
+    link: "/collections/spring",
+    order: 2,
+    status: "Active",
+    createdAt: "Feb 12, 2025",
+  },
+  {
+    id: "SLD-003",
+    title: "Exclusive Members Deal",
+    imageUrl: "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=400&q=80",
+    link: "/members",
+    order: 3,
+    status: "Inactive",
+    createdAt: "Mar 20, 2025",
+  },
+];
+
+export const testimonialsData = [
+  {
+    id: "TST-001",
+    name: "Priya Sharma",
+    designation: "Interior Designer",
+    avatarUrl: "https://i.pravatar.cc/80?img=47",
+    rating: 5,
+    review: "Absolutely love the quality of products. Delivery was super fast and packaging was premium!",
+    status: "Active",
+    createdAt: "Jan 18, 2025",
+  },
+  {
+    id: "TST-002",
+    name: "Rohit Mehra",
+    designation: "Architect",
+    avatarUrl: "https://i.pravatar.cc/80?img=12",
+    rating: 4,
+    review: "Great collection and competitive pricing. Would definitely recommend to friends and family.",
+    status: "Active",
+    createdAt: "Feb 25, 2025",
+  },
+  {
+    id: "TST-003",
+    name: "Ananya Verma",
+    designation: "Home Decor Blogger",
+    avatarUrl: "https://i.pravatar.cc/80?img=32",
+    rating: 5,
+    review: "The customer support team went above and beyond. Truly a 5-star shopping experience.",
+    status: "Inactive",
+    createdAt: "Mar 10, 2025",
+  },
+];
+
+export const whyChooseUsData = [
+  {
+    id: "WCU-001",
+    heading: "Premium Quality",
+    description: "Every product is crafted with the finest materials and undergoes strict quality checks.",
+    icon: "🏆",
+    order: 1,
+    status: "Active",
+    createdAt: "Jan 22, 2025",
+  },
+  {
+    id: "WCU-002",
+    heading: "Fast Delivery",
+    description: "We ensure same-day or next-day delivery across major cities in India.",
+    icon: "🚀",
+    order: 2,
+    status: "Active",
+    createdAt: "Feb 8, 2025",
+  },
+  {
+    id: "WCU-003",
+    heading: "Easy Returns",
+    description: "Hassle-free 30-day return policy. No questions asked.",
+    icon: "🔄",
+    order: 3,
+    status: "Active",
+    createdAt: "Mar 15, 2025",
+  },
+  {
+    id: "WCU-004",
+    heading: "Secure Payments",
+    description: "100% secure checkout with multiple payment options including UPI, Cards & COD.",
+    icon: "🔒",
+    order: 4,
+    status: "Inactive",
+    createdAt: "Apr 2, 2025",
+  },
+];
+
+export const couponsData = [
+  {
+    id: "CPN-001",
+    code: "SAVE20",
+    discountType: "Percentage",
+    discountValue: "20",
+    minOrder: "500",
+    expiryDate: "2025-12-31",
+    status: "Active",
+    createdAt: "Jan 10, 2025",
+  },
+  {
+    id: "CPN-002",
+    code: "FLAT150",
+    discountType: "Flat",
+    discountValue: "150",
+    minOrder: "999",
+    expiryDate: "2025-09-30",
+    status: "Active",
+    createdAt: "Feb 5, 2025",
+  },
+  {
+    id: "CPN-003",
+    code: "WELCOME10",
+    discountType: "Percentage",
+    discountValue: "10",
+    minOrder: "0",
+    expiryDate: "2025-06-30",
+    status: "Inactive",
+    createdAt: "Mar 1, 2025",
+  },
+];

@@ -1,0 +1,542 @@
+'use client'
+
+import { useEffect, useState, useRef } from "react";
+import axios from "axios";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faPenToSquare, faEye, faPlus, faMagnifyingGlass,
+  faToggleOn, faTrash, faStar, faSpinner,
+} from "@fortawesome/free-solid-svg-icons";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import CatalogDeleteConfirm from "../product-catalogs/shared/CatalogDeleteConfirm";
+
+// API base
+const API_BASE = process.env.NEXT_PUBLIC_TESTIMONIAL_API_BASE;
+const STATUS_OPTIONS = ["Active", "Inactive"];
+const RATING_OPTIONS = ["1", "2", "3", "4", "5"];
+const emptyForm = { name: "", designation: "", image: null, imagePreview: "", rating: "5", review: "", status: "Active", order: 0 };
+
+// ── Status badge ───
+function StatusBadge({ status }) {
+  const cls = status === "Active"
+    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+    : "bg-gray-100 text-gray-500 border-gray-200";
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${cls}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-emerald-500" : "bg-gray-400"}`} />
+      {status}
+    </span>
+  );
+}
+
+// ── Star rating display (numeric → stars) ───
+function StarRating({ rating }) {
+  const n = parseInt(rating) || 0;
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map(i => (
+        <FontAwesomeIcon
+          key={i}
+          icon={faStar}
+          className={`text-[11px] ${i <= n ? "text-amber-400" : "text-gray-200"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ── Image thumbnail ───
+function ImageThumb({ src, name }) {
+  if (src) {
+    return <img src={src} alt={name} className="w-8 h-8 rounded-full object-cover border border-gray-200" />;
+  }
+  return (
+    <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-xs font-semibold text-indigo-600 border border-indigo-200">
+      {name?.charAt(0)?.toUpperCase() || "?"}
+    </div>
+  );
+}
+
+// ── Modal (Create / Edit / View) ───
+function TestimonialModal({ mode, item, onSave, onClose }) {
+  const isView = mode === "view";
+  const [form, setForm] = useState(
+    item ? { ...item, image: null, imagePreview: item.imageUrl || "", rating: String(item.rating) } : { ...emptyForm }
+  );
+  const [errors, setErrors] = useState([]);
+  const [viewLoading, setViewLoading] = useState(false);
+  const fileRef = useRef(null);
+
+  // view mode: fetch fresh detail from API
+  useEffect(() => {
+    if (isView && item?.id) {
+      const fetchDetail = async () => {
+        try {
+          setViewLoading(true);
+          const res = await axios.post(`${API_BASE}/details/${item.id}`);
+          const d = res.data._data;
+          const baseUrl = res.data._baseUrl ?? "";
+          setForm({
+            id: d._id,
+            name: d.name ?? "",
+            designation: d.designation ?? "",
+            imagePreview: d.image ? baseUrl + d.image : "",
+            rating: String(d.rating ?? 5),
+            review: d.message ?? "",
+            status: d.status === true ? "Active" : "Inactive",
+            order: d.order ?? 0,
+            image: null,
+          });
+        } catch (err) {
+          console.error("[TestimonialModal] Detail fetch failed:", err.message);
+        } finally {
+          setViewLoading(false);
+        }
+      };
+      fetchDetail();
+    }
+  }, [isView, item?.id]);
+
+  const set = (field, value) => {
+    setForm(prev => ({ ...prev, [field]: value }));
+    if (value) setErrors(prev => prev.filter(f => f !== field));
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setForm(prev => ({ ...prev, image: file, imagePreview: URL.createObjectURL(file) }));
+  };
+
+  const handleSave = () => {
+    const blank = [];
+    if (!form.name.trim()) blank.push("name");
+    if (!form.review.trim()) blank.push("review");
+    if (blank.length) { setErrors(blank); return; }
+    onSave(form);
+  };
+
+  const title = mode === "create" ? "Add Testimonial" : mode === "edit" ? "Edit Testimonial" : "View Testimonial";
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader className="border-b border-gray-100 pb-3">
+          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+            {title}
+          </DialogTitle>
+        </DialogHeader>
+
+        {viewLoading ? (
+          <div className="flex items-center justify-center py-10">
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-500 text-xl" />
+          </div>
+        ) : (
+          <div className="flex gap-5 py-2">
+            {/* ── Left: Photo + Customer Info ── */}
+            <div className="w-48 shrink-0 flex flex-col gap-3">
+              {/* Circular photo uploader */}
+              <div className="flex flex-col items-center gap-2">
+                <label className="text-xs font-semibold text-gray-700 self-start">Customer Photo</label>
+                <div
+                  className={`relative group w-28 h-28 rounded-full overflow-hidden border-2 flex items-center justify-center self-center ${isView ? "border-gray-200 bg-gray-50" : form.imagePreview ? "border-gray-200 bg-white" : "border-dashed border-indigo-200 bg-indigo-50/20 cursor-pointer hover:border-indigo-400"}`}
+                  onClick={() => !isView && !form.imagePreview && fileRef.current?.click()}
+                >
+                  {form.imagePreview ? (
+                    <>
+                      <img src={form.imagePreview} alt="Customer" className="w-full h-full object-cover" />
+                      {!isView && (
+                        <div className="absolute inset-0 bg-gray-900/50 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center gap-1 flex-col">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }} className="text-white text-[10px] font-medium bg-white/20 px-2 py-1 rounded-md hover:bg-white/30">Change</button>
+                          <button onClick={(e) => { e.stopPropagation(); setForm(prev => ({ ...prev, image: null, imagePreview: "" })); }} className="text-white text-[10px] font-medium bg-red-500/70 px-2 py-1 rounded-md hover:bg-red-500">Remove</button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1 text-center p-2">
+                      <span className="text-2xl text-gray-300 font-light">?</span>
+                      {!isView && <span className="text-[9px] text-gray-400">Upload photo</span>}
+                    </div>
+                  )}
+                </div>
+                {!isView && <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />}
+              </div>
+
+              {/* Name */}
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Name <span className="text-red-500">*</span></label>
+                {isView ? (
+                  <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100">{form.name || "—"}</div>
+                ) : (
+                  <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Priya Sharma" className="h-9 text-xs" />
+                )}
+                {errors.includes("name") && <p className="text-[11px] text-red-500 mt-1">Name is required</p>}
+              </div>
+
+              {/* Designation */}
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Designation</label>
+                {isView ? (
+                  <div className="text-xs text-gray-600 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100">{form.designation || "—"}</div>
+                ) : (
+                  <Input value={form.designation} onChange={(e) => set("designation", e.target.value)} placeholder="e.g. Interior Designer" className="h-9 text-xs" />
+                )}
+              </div>
+            </div>
+
+            {/* ── Right: Review + Rating + Settings ── */}
+            <div className="flex-1 space-y-3.5 min-w-0">
+              {/* Review Text */}
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Review Text <span className="text-red-500">*</span></label>
+                {isView ? (
+                  <div className="text-xs text-gray-600 bg-gray-50/80 rounded-xl p-3 border border-gray-100 leading-relaxed min-h-[90px]">{form.review || "—"}</div>
+                ) : (
+                  <textarea
+                    value={form.review}
+                    onChange={(e) => set("review", e.target.value)}
+                    placeholder="Customer's review message…"
+                    rows={4}
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+                  />
+                )}
+                {errors.includes("review") && <p className="text-[11px] text-red-500 mt-1">Review is required</p>}
+              </div>
+
+              {/* Rating */}
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Rating</label>
+                {isView ? (
+                  <StarRating rating={form.rating} />
+                ) : (
+                  <Select value={String(form.rating)} onValueChange={(v) => set("rating", v)}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {RATING_OPTIONS.map(r => (
+                        <SelectItem key={r} value={r} className="text-xs">{"⭐".repeat(parseInt(r))} ({r})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              {/* Status + Order */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Status</label>
+                  {isView ? (
+                    <div className="pt-0.5"><StatusBadge status={form.status} /></div>
+                  ) : (
+                    <Select value={form.status} onValueChange={(v) => set("status", v)}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>{STATUS_OPTIONS.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )}
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Display Order</label>
+                  {isView ? (
+                    <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 font-mono">{form.order ?? 0}</div>
+                  ) : (
+                    <Input type="number" value={form.order} onChange={(e) => set("order", e.target.value)} placeholder="0" className="h-9 text-xs" />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <DialogFooter className="mt-2 pt-3 border-t border-gray-100">
+          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">{isView ? "Close" : "Cancel"}</Button>
+          {!isView && !viewLoading && (
+            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white">
+              {mode === "create" ? "Create" : "Save Changes"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Main Section ───
+export default function TestimonialsSection() {
+  const [items, setItems]                 = useState([]);
+  const [search, setSearch]               = useState("");
+  const [modal, setModal]                 = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [selectedIds, setSelectedIds]     = useState(new Set());
+  const [loading, setLoading]             = useState(true);
+  const [apiError, setApiError]           = useState(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // ── POST /view — fetch list ───
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        setApiError(null);
+
+        const res = await axios.post(`${API_BASE}/view`);
+        const baseUrl = res.data._baseUrl ?? "";
+        const data = (res.data._data ?? []).map((d) => ({
+          id: d._id ?? "",
+          name: d.name ?? "",
+          designation: d.designation ?? "",
+          imageUrl: d.image ? baseUrl + d.image : "",
+          rating: d.rating ?? 5,
+          review: d.message ?? "",
+          status: d.status === true ? "Active" : "Inactive",
+          order: d.order ?? 0,
+        }));
+
+        setItems(data);
+      } catch (error) {
+        console.error("[TestimonialsSection] Fetch failed:", error.message);
+        setApiError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [refreshTrigger]);
+
+  const filtered = items.filter(i =>
+    i.name.toLowerCase().includes(search.toLowerCase()) ||
+    i.designation.toLowerCase().includes(search.toLowerCase()) ||
+    i.id.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // ── POST /create  |  PUT /update/:id ───
+  const handleSave = async (form) => {
+    const fd = new FormData();
+    fd.append("name", form.name);
+    fd.append("designation", form.designation);
+    fd.append("rating", form.rating);
+    fd.append("message", form.review);
+    fd.append("status", form.status === "Active");
+    fd.append("order", form.order);
+    if (form.image) fd.append("image", form.image);
+
+    try {
+      if (modal.mode === "create") {
+        await axios.post(`${API_BASE}/create`, fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else if (modal.mode === "edit") {
+        await axios.put(`${API_BASE}/update/${form.id}`, fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      }
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Failed to save: ${error.message}`);
+      return;
+    }
+    setModal(null);
+  };
+
+  const handleSelectRow = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    const allIds = filtered.map(i => i.id);
+    const allSelected = allIds.every(id => selectedIds.has(id));
+    setSelectedIds(allSelected ? new Set() : new Set(allIds));
+  };
+
+  // ── PUT /changeStatus (bulk) ───
+  const handleBulkChangeStatus = async () => {
+    try {
+      await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      setSelectedIds(new Set());
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Status update failed: ${error.message}`);
+    }
+  };
+
+  // ── PUT /changeStatus (single row) ───
+  const handleRowChangeStatus = async (item) => {
+    try {
+      await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Status toggle failed: ${error.message}`);
+    }
+  };
+
+  // ── DELETE /delete ───
+  const confirmDelete = async () => {
+    try {
+      await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      setSelectedIds(new Set());
+      setPendingDelete(null);
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Delete failed: ${error.message}`);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="relative flex-1 max-w-xs">
+          <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+          <Input
+            placeholder="Search testimonials…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8 h-8 text-xs"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-gray-400 select-none">{selectedIds.size} selected</span>
+          <button
+            disabled={selectedIds.size === 0}
+            onClick={handleBulkChangeStatus}
+            className="h-8 px-3 rounded-md border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:border-indigo-300 hover:text-indigo-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Change Status
+          </button>
+          <button
+            disabled={selectedIds.size === 0}
+            onClick={() => setPendingDelete({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected item(s)` })}
+            className="h-8 px-3 rounded-md border border-red-200 bg-red-50 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Delete
+          </button>
+          <Button size="sm" onClick={() => setModal({ mode: "create" })} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5">
+            <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
+            Add Testimonial
+          </Button>
+        </div>
+      </div>
+
+      {/* Error banner */}
+      {apiError && (
+        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-600">
+          Could not load from API — check your backend. ({apiError})
+        </div>
+      )}
+
+      {/* Table */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-100 bg-gray-50/60">
+              <th className="w-10 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && filtered.every(i => selectedIds.has(i.id))}
+                  onChange={handleSelectAll}
+                  className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                />
+              </th>
+              {["S.No", "ID", "Image", "Name", "Designation", "Rating", "Order", "Status", "Actions"].map(h => (
+                <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {loading ? (
+              <tr>
+                <td colSpan={10} className="text-center py-10 text-xs text-gray-400 animate-pulse">
+                  Loading testimonials…
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="text-center py-10 text-sm text-gray-400">No testimonials found.</td>
+              </tr>
+            ) : (
+              filtered.map((item, index) => (
+                <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
+                  <td className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(item.id)}
+                      onChange={() => handleSelectRow(item.id)}
+                      className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                    />
+                  </td>
+                  <td className="px-4 py-3 text-xs text-gray-400 text-center">{index + 1}</td>
+                  <td className="px-4 py-3 text-xs font-mono text-gray-400">{item.id}</td>
+                  <td className="px-4 py-3"><ImageThumb src={item.imageUrl} name={item.name} /></td>
+                  <td className="px-4 py-3 text-xs font-medium text-gray-800">{item.name}</td>
+                  <td className="px-4 py-3 text-xs text-gray-500">{item.designation}</td>
+                  <td className="px-4 py-3"><StarRating rating={item.rating} /></td>
+                  <td className="px-4 py-3 text-xs text-gray-600 text-center">{item.order}</td>
+                  <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setModal({ mode: "view", item })}
+                        title="View"
+                        className="w-7 h-7 rounded-md bg-blue-50 text-blue-500 flex items-center justify-center hover:bg-blue-100 transition-colors"
+                      >
+                        <FontAwesomeIcon icon={faEye} className="text-xs" />
+                      </button>
+                      <button
+                        onClick={() => setModal({ mode: "edit", item })}
+                        title="Edit"
+                        className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors"
+                      >
+                        <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
+                      </button>
+                      <button
+                        onClick={() => handleRowChangeStatus(item)}
+                        title={item.status === "Active" ? "Set Inactive" : "Set Active"}
+                        className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                          item.status === "Active"
+                            ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                            : "bg-gray-100 text-gray-400 hover:bg-gray-200"
+                        }`}
+                      >
+                        <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
+                      </button>
+                      <button
+                        onClick={() => setPendingDelete({ ids: [item.id], label: item.name })}
+                        title="Delete"
+                        className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors"
+                      >
+                        <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {modal && (
+        <TestimonialModal
+          mode={modal.mode}
+          item={modal.item}
+          onSave={handleSave}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {pendingDelete && (
+        <CatalogDeleteConfirm
+          itemName={pendingDelete.label}
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+    </div>
+  );
+}

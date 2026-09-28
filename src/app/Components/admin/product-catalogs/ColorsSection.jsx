@@ -1,0 +1,499 @@
+'use client'
+
+import { useEffect, useState } from "react";
+import axios from "axios";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPenToSquare, faEye, faPlus, faMagnifyingGlass, faTrash, faToggleOn } from "@fortawesome/free-solid-svg-icons";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import CatalogDeleteConfirm from "./shared/CatalogDeleteConfirm";
+
+// Direct backend API — base URL from env (NEXT_PUBLIC_ so Next.js exposes it client-side)
+const API_BASE = process.env.NEXT_PUBLIC_COLOUR_API_BASE;
+const STATUS_OPTIONS = ["Active", "Inactive"];
+const emptyForm = { name: "", hex: "#000000", status: "Active", order: 0 };
+
+// ── Status pill badge ───
+function StatusBadge({ status }) {
+  const cls = status === "Active"
+    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+    : "bg-gray-100 text-gray-500 border-gray-200";
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${cls}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-emerald-500" : "bg-gray-400"}`} />
+      {status}
+    </span>
+  );
+}
+
+// ── Colour swatch ───
+function ColorSwatch({ hex, name }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-5 h-5 rounded-full border border-gray-200 shrink-0" style={{ backgroundColor: hex }} />
+      <span className="text-xs font-medium text-gray-800">{name}</span>
+    </div>
+  );
+}
+
+// ── Create / Edit / View modal ───
+function ColorModal({ mode, item, onSave, onClose }) {
+  const isView = mode === "view";
+  const [form, setForm] = useState(item ? { ...item } : { ...emptyForm });
+
+  // errors ek ARRAY hai — jis field ka naam isme maujood hai, uska error dikhega.
+  // "name" khaali → errors mein "name" add ho jaata hai
+  // "name" bhar diya → errors se "name" remove ho jaata hai
+  const [errors, setErrors] = useState([]);
+
+  const set = (field, value) => {
+    setForm(prev => ({ ...prev, [field]: value }));
+
+    setErrors(prev => {
+      if (!value.trim()) {
+        // Blank hai — field ka naam array mein daalo (agar already nahi hai)
+        if (!prev.includes(field)) {
+          return [...prev, field];
+        }
+        return prev;
+      } else {
+        // Blank nahi hai — is field ka naam array se hata do
+        return prev.filter(f => f !== field);
+      }
+    });
+
+
+  };
+
+  const handleSave = () => {
+    // Submit ke waqt final check — jo bhi required field abhi khaali hai, usko errors mein daal do
+    const requiredFields = ["name", "hex"];
+    const blankFields = requiredFields.filter(f => !form[f]?.trim());
+
+    if (blankFields.length > 0) {
+      setErrors(blankFields);
+      return;
+    }
+
+    onSave(form);
+  };
+
+  const title = mode === "create" ? "Add Color" : mode === "edit" ? "Edit Color" : "View Color";
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader className="border-b border-gray-100 pb-3">
+          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+            {title}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="flex gap-5 py-2">
+          {/* ── Left: Live Color Preview ── */}
+          <div className="w-40 shrink-0 flex flex-col items-center justify-center rounded-2xl border border-gray-100 p-5 gap-3 min-h-[200px] bg-gray-50/40">
+            <div
+              className="w-20 h-20 rounded-2xl border border-gray-200 shadow-md transition-all duration-200"
+              style={{ backgroundColor: form.hex }}
+            />
+            <div className="text-center">
+              <p className="text-sm font-semibold text-gray-800 break-all">{form.name || <span className="text-gray-300">Color Name</span>}</p>
+              <p className="text-xs font-mono text-gray-400 mt-0.5">{form.hex}</p>
+            </div>
+            <StatusBadge status={form.status} />
+          </div>
+
+          {/* ── Right: Form Fields ── */}
+          <div className="flex-1 space-y-3.5 min-w-0">
+            {/* Color Name */}
+            <div>
+              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Color Name <span className="text-red-500">*</span></label>
+              {isView ? (
+                <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100">{form.name || "—"}</div>
+              ) : (
+                <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Midnight Blue" className="h-9 text-xs" />
+              )}
+              {errors.includes("name") && <p className="text-[11px] text-red-500 mt-1">Color name is required</p>}
+            </div>
+
+            {/* Colour Code */}
+            <div>
+              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Colour Code <span className="text-red-500">*</span></label>
+              {isView ? (
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full border border-gray-200 shrink-0" style={{ backgroundColor: form.hex }} />
+                  <div className="text-xs font-mono text-gray-700 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100 flex-1">{form.hex}</div>
+                </div>
+              ) : (
+                <div className="flex gap-2 items-center">
+                  <input type="color" value={form.hex} onChange={(e) => set("hex", e.target.value)} className="w-9 h-9 rounded-lg cursor-pointer border border-gray-200 p-0.5" />
+                  <Input value={form.hex} onChange={(e) => set("hex", e.target.value)} placeholder="#000000" className="h-9 text-xs font-mono flex-1" />
+                </div>
+              )}
+              {errors.includes("hex") && <p className="text-[11px] text-red-500 mt-1">Colour code is required</p>}
+            </div>
+
+            {/* Slug — view only */}
+            {isView && form.slug && (
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Slug</label>
+                <div className="text-xs font-mono text-gray-600 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.slug}</div>
+              </div>
+            )}
+
+            {/* Status + Order */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Status</label>
+                {isView ? (
+                  <div className="pt-0.5"><StatusBadge status={form.status} /></div>
+                ) : (
+                  <Select value={form.status} onValueChange={(v) => set("status", v)}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>{STATUS_OPTIONS.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Display Order</label>
+                {isView ? (
+                  <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 font-mono">{form.order ?? 0}</div>
+                ) : (
+                  <Input type="number" value={form.order} onChange={(e) => set("order", e.target.value)} placeholder="0" className="h-9 text-xs" />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="mt-2 pt-3 border-t border-gray-100">
+          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">{isView ? "Close" : "Cancel"}</Button>
+          {!isView && (
+            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white">
+              {mode === "create" ? "Create" : "Save Changes"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Main section ───
+export default function ColorsSection() {
+  const [items, setItems] = useState([]);
+  const [search, setSearch] = useState("");
+  const [modal, setModal] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null); // { ids: [], label: string }
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+
+  // Trigger state to refetch data from API
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // Fetch colours list from API on mount and when refreshTrigger updates
+  useEffect(() => {
+    const fetchColours = async () => {
+      try {
+        setLoading(true);
+        setApiError(null);
+
+        const res = await axios.post(`${API_BASE}/view`);
+
+        // backend return structure contains '_data'
+        const colours = (res.data._data ?? []).map((c) => ({
+          id: c._id ?? "",
+          name: c.name ?? "",
+          slug: c.slug ?? "",
+          hex: c.code ?? "#000000",
+          status: c.status === true ? "Active" : "Inactive",
+          order: c.order ?? 0,
+        }));
+
+        setItems(colours);
+      } catch (error) {
+        console.error("[ColorsSection] Fetch failed:", error.message);
+        setApiError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchColours();
+  }, [refreshTrigger]);
+
+  // Live search filter across name, hex, and id
+  const filtered = items.filter(i =>
+    i.name.toLowerCase().includes(search.toLowerCase()) ||
+    i.hex.toLowerCase().includes(search.toLowerCase()) ||
+    i.id.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleSave = async (form) => {
+    const isStatusActive = form.status === "Active";
+    if (modal.mode === "create") {
+      try {
+        await axios.post(`${API_BASE}/create`, {
+          name: form.name,
+          code: form.hex,
+          status: isStatusActive,
+          order: Number(form.order),
+        });
+        setRefreshTrigger(prev => prev + 1);
+      } catch (error) {
+        alert(`Failed to create colour: ${error.message}`);
+        return;
+      }
+    } else if (modal.mode === "edit") {
+      try {
+        await axios.put(`${API_BASE}/update/${form.id}`, {
+          name: form.name,
+          code: form.hex,
+          status: isStatusActive,
+          order: Number(form.order),
+        });
+        setRefreshTrigger(prev => prev + 1);
+      } catch (error) {
+        alert(`Failed to update colour: ${error.message}`);
+        return;
+      }
+    }
+    setModal(null);
+  };
+
+  const handleSelectRow = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    const allIds = filtered.map(i => i.id);
+    const allSelected = allIds.every(id => selectedIds.has(id));
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(allIds));
+    }
+  };
+
+  const handleBulkChangeStatus = async () => {
+    try {
+      await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      setSelectedIds(new Set());
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Status update failed: ${error.message}`);
+    }
+  };
+
+  // Single-row: toggle status
+  const handleRowChangeStatus = async (item) => {
+    try {
+      await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Status toggle failed: ${error.message}`);
+    }
+  };
+
+  // Unified delete — works for single row or bulk selection
+  const confirmDelete = async () => {
+    try {
+      await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      setSelectedIds(new Set());
+      setPendingDelete(null);
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      alert(`Delete failed: ${error.message}`);
+    }
+  };
+
+  return (
+    <div className="h-full flex flex-col gap-4">
+
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        {/* Search */}
+        <div className="relative flex-1 max-w-xs">
+          <FontAwesomeIcon
+            icon={faMagnifyingGlass}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"
+          />
+          <Input
+            placeholder="Search colors…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8 h-8 text-xs"
+          />
+        </div>
+
+        {/* Right-side actions */}
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-gray-400 select-none">{selectedIds.size} selected</span>
+
+          {/* Change Status */}
+          <button
+            disabled={selectedIds.size === 0}
+            onClick={handleBulkChangeStatus}
+            className="h-8 px-3 rounded-md border border-gray-200 bg-white text-xs font-medium text-gray-600
+              hover:border-indigo-300 hover:text-indigo-700 transition-colors
+              disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Change Status
+          </button>
+
+          {/* Delete */}
+          <button
+            disabled={selectedIds.size === 0}
+            onClick={() => setPendingDelete({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected item(s)` })}
+            className="h-8 px-3 rounded-md border border-red-200 bg-red-50 text-xs font-medium text-red-600
+              hover:bg-red-100 transition-colors
+              disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Delete
+          </button>
+
+          {/* Add Color */}
+          <Button
+            size="sm"
+            onClick={() => setModal({ mode: "create" })}
+            className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+          >
+            <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
+            Add Color
+          </Button>
+        </div>
+      </div>
+
+      {/* API error banner */}
+      {apiError && (
+        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-600">
+          ⚠ Could not load from API — check your backend. ({apiError})
+        </div>
+      )}
+
+      {/* Table */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-auto flex-1 min-h-0">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-100 bg-gray-50/60">
+              {/* Select-all checkbox */}
+              <th className="w-10 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && filtered.every(i => selectedIds.has(i.id))}
+                  onChange={handleSelectAll}
+                  className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                />
+              </th>
+              {["S.No", "ID", "Name", "Color", "Colour Code", "Slug", "Order", "Status", "Actions"].map(h => (
+                <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {loading ? (
+              <tr>
+                <td colSpan={10} className="text-center py-10 text-xs text-gray-400 animate-pulse">
+                  Loading colors…
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="text-center py-10 text-sm text-gray-400">
+                  No colors found.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((item, index) => (
+                <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
+                  <td className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(item.id)}
+                      onChange={() => handleSelectRow(item.id)}
+                      className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                    />
+                  </td>
+                  <td className="px-4 py-3 text-xs text-gray-400 text-center">{index + 1}</td>
+                  <td className="px-4 py-3 text-xs font-mono text-gray-400">{item.id}</td>
+                  <td className="px-4 py-3 text-xs font-medium text-gray-800">{item.name || "—"}</td>
+                  <td className="px-4 py-3"><ColorSwatch hex={item.hex} /></td>
+                  <td className="px-4 py-3 text-xs font-mono text-gray-500">{item.hex}</td>
+                  <td className="px-4 py-3 text-xs text-gray-500 font-mono">{item.slug}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600 text-center">{item.order}</td>
+                  <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setModal({ mode: "view", item })}
+                        title="View"
+                        className="w-7 h-7 rounded-md bg-blue-50 text-blue-500 flex items-center justify-center hover:bg-blue-100 transition-colors"
+                      >
+                        <FontAwesomeIcon icon={faEye} className="text-xs" />
+                      </button>
+                      <button
+                        onClick={() => setModal({ mode: "edit", item })}
+                        title="Edit"
+                        className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors"
+                      >
+                        <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
+                      </button>
+                      <button
+                        onClick={() => handleRowChangeStatus(item)}
+                        title={item.status === "Active" ? "Set Inactive" : "Set Active"}
+                        className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${item.status === "Active"
+                            ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                            : "bg-gray-100 text-gray-400 hover:bg-gray-200"
+                          }`}
+                      >
+                        <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
+                      </button>
+                      <button
+                        onClick={() => setPendingDelete({ ids: [item.id], label: item.name })}
+                        title="Delete"
+                        className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors"
+                      >
+                        <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {modal && (
+        <ColorModal
+          mode={modal.mode}
+          item={modal.item}
+          onSave={handleSave}
+          onClose={() => setModal(null)}
+        />
+      )}
+
+      {pendingDelete && (
+        <CatalogDeleteConfirm
+          itemName={pendingDelete.label}
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+    </div>
+  );
+}

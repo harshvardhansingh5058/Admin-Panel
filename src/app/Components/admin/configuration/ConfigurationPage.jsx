@@ -1,0 +1,86 @@
+'use client'
+
+import React, { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faSliders, faCreditCard } from "@fortawesome/free-solid-svg-icons";
+import SocialLinksSection from "./SocialLinksSection";
+import PaymentGatewaysSection from "./PaymentGatewaysSection";
+
+const TABS = [
+  {
+    key: "configurations",
+    label: "Configurations",
+    icon: faSliders,
+    component: SocialLinksSection,
+  },
+  {
+    key: "payment-gateways",
+    label: "Payment Gateways",
+    icon: faCreditCard,
+    component: PaymentGatewaysSection,
+  },
+];
+
+function ConfigurationContent() {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+
+  const [activeTab, setActiveTab] = useState("configurations");
+
+  useEffect(() => {
+    if (tabParam && (tabParam === "payment-gateways" || tabParam === "configurations")) {
+      setActiveTab(tabParam);
+    } else {
+      const saved = localStorage.getItem("admin_configuration_active_tab");
+      if (saved && (saved === "payment-gateways" || saved === "configurations")) {
+        setActiveTab(saved);
+      }
+    }
+  }, [tabParam]);
+
+  const handleTabChange = (key) => {
+    setActiveTab(key);
+    localStorage.setItem("admin_configuration_active_tab", key);
+  };
+
+  const ActiveComponent = TABS.find((t) => t.key === activeTab)?.component || SocialLinksSection;
+
+  return (
+    <div className="space-y-6">
+      {/* Top Tab Bar for direct toggle */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-2 flex items-center gap-1.5 w-fit">
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => handleTabChange(tab.key)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+                isActive
+                  ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
+                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+              }`}
+            >
+              <FontAwesomeIcon icon={tab.icon} className="text-[11px]" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Render Active Section */}
+      <div>
+        <ActiveComponent />
+      </div>
+    </div>
+  );
+}
+
+export default function ConfigurationPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs text-gray-400">Loading Configuration...</div>}>
+      <ConfigurationContent />
+    </Suspense>
+  );
+}
