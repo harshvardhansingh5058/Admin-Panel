@@ -1,8 +1,8 @@
 'use client'
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import AdminSidebar from '../components/admin/AdminSidebar';
-import AdminNavbar from '../components/admin/AdminNavbar';
+import AdminSidebar from '../Components/admin/AdminSidebar';
+import AdminNavbar from '../Components/admin/AdminNavbar';
 import { getToken, initAuthHeader } from '@/lib/adminApi';
 
 export default function Admin({ children }) {
