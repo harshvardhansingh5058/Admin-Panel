@@ -1,25 +1,29 @@
 'use client'
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faFloppyDisk,
+  faMagnifyingGlass,
   faPenToSquare,
-  faPlus,
   faTrash,
-  faSpinner,
-  faCheck,
+  faPlus,
   faXmark,
-  faLock,
-  faLockOpen,
+  faSpinner,
+  faToggleOn,
   faGlobe,
+  faTriangleExclamation,
+  faArrowRotateRight,
+  faArrowUpRightFromSquare,
   faCircleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import { getToken } from "@/lib/adminApi";
-import { getApiError, getApiSuccess, isApiSuccess } from "@/lib/apiError";
+import AdminToast from "../shared/AdminToast";
+import CatalogPagination from "../product-catalogs/shared/CatalogPagination";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess } from "@/lib/apiError";
 
 const CONFIG_API = process.env.NEXT_PUBLIC_CONFIGURATION_API_BASE || "http://localhost:8000/api/admin/configuration";
+const PER_PAGE = 10;
 
 function authHeaders() {
   const token = getToken();
@@ -57,486 +61,575 @@ export function validateUrl(url) {
   }
 }
 
-const DEFAULT_LINKS = [
-  { id: "facebook", label: "Facebook Link", key: "facebook", url: "https://facebook.com", placeholder: "https://facebook.com", isDefault: true },
-  { id: "instagram", label: "Instagram Link", key: "instagram", url: "https://instagram.com", placeholder: "https://instagram.com", isDefault: true },
-  { id: "twitter", label: "Twitter Link", key: "twitter", url: "https://twitter.com", placeholder: "https://twitter.com", isDefault: true },
-  { id: "linkedin", label: "Linkedin Link", key: "linkedin", url: "", placeholder: "https://linkedin.com/in/...", isDefault: true },
-  { id: "youtube", label: "YouTube Link", key: "youtube", url: "https://youtube.com", placeholder: "https://youtube.com", isDefault: true },
-  { id: "telegram", label: "Telegram Link", key: "telegram", url: "https://telegram.com", placeholder: "https://t.me/...", isDefault: true },
-];
+const POPULAR_PLATFORMS = ["Facebook", "Instagram", "Twitter", "LinkedIn", "YouTube", "Telegram", "WhatsApp"];
 
-const POPULAR_PLATFORMS = [
-  "WhatsApp",
-  "Discord",
-  "TikTok",
-  "Pinterest",
-  "Reddit",
-  "Snapchat",
-  "GitHub",
-  "Threads",
-  "Medium",
-];
+const statusCls = {
+  Active: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Inactive: "bg-gray-100 text-gray-500 border-gray-200",
+};
+const statusDot = {
+  Active: "bg-emerald-500",
+  Inactive: "bg-gray-400",
+};
+
+const emptyForm = { platform: "", link: "", order: 0, status: "Active" };
 
 export default function SocialLinksSection() {
-  const [links, setLinks] = useState(DEFAULT_LINKS);
-  const [savedLinks, setSavedLinks] = useState(DEFAULT_LINKS);
-  const [isEditing, setIsEditing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+
+  // Filters & Pagination
+  const [search, setSearch] = useState("");
+  const [statusF, setStatusF] = useState(""); // "" | "Active" | "Inactive"
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+
+  // Selection
+  const [selectedIds, setSelectedIds] = useState(new Set());
+
+  // Modals
+  const [modal, setModal] = useState(null); // { mode: 'add'|'edit', data }
+  const [modalErrors, setModalErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState(null);
+  const [delTarget, setDelTarget] = useState(null); // { id, platform, bulk }
+  const [deleting, setDeleting] = useState(false);
 
-  // New Link modal/popover state
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newPlatformName, setNewPlatformName] = useState("");
-  const [newPlatformUrl, setNewPlatformUrl] = useState("");
-  const [modalError, setModalError] = useState("");
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
-  // Load configuration from API with local storage backup
-  useEffect(() => {
-    const fetchConfig = async () => {
-      try {
-        setLoading(true);
-        const res = await axios.get(`${CONFIG_API}/social-links`, { headers: authHeaders() });
-        const data = res.data?._data ?? res.data?.data;
-        if (data) {
-          parseAndSetLinks(data);
-          return;
-        }
-      } catch (err) {
-        if (err?.response) {
-          setFeedback({ type: "error", message: getApiError(err) });
-        }
-        // Fallback to localStorage
-        const saved = localStorage.getItem("admin_social_links_config_v2");
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setLinks(parsed);
-              setSavedLinks(parsed);
-              return;
-            }
-          } catch (parseErr) {
-            console.warn("[SocialLinksSection] Failed to parse saved links:", parseErr);
-          }
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
+  // Fetch social links from POST /social-links/view
+  const fetchLinks = useCallback(async () => {
+    try {
+      setLoading(true);
+      setApiError(null);
 
-    const parseAndSetLinks = (data) => {
-      if (Array.isArray(data.links)) {
-        setLinks(data.links);
-        setSavedLinks(data.links);
-        return;
-      }
+      const body = { page, limit: PER_PAGE };
+      if (search.trim()) body.platform = search.trim();
+      if (statusF !== "") body.status = statusF === "Active";
 
-      // Convert key-value object to structured array
-      const standardKeys = ["facebook", "instagram", "twitter", "linkedin", "youtube", "telegram"];
-      const updated = DEFAULT_LINKS.map((d) => ({
-        ...d,
-        url: data[d.key] ?? d.url,
+      const res = await axios.post(`${CONFIG_API}/social-links/view`, body, { headers: authHeaders() });
+      const raw = res.data?._data ?? [];
+      const pag = res.data?._paginate;
+
+      const rows = (Array.isArray(raw) ? raw : []).map((r) => ({
+        id: r._id ?? r.id ?? "",
+        platform: r.platform ?? "",
+        link: r.link ?? "",
+        order: typeof r.order === "number" ? r.order : Number(r.order) || 0,
+        status: r.status === true || r.status === "true" || r.status === "Active" ? "Active" : "Inactive",
       }));
 
-      // Find any extra/custom links
-      Object.keys(data).forEach((key) => {
-        if (!standardKeys.includes(key) && typeof data[key] === "string") {
-          const capitalized = key.charAt(0).toUpperCase() + key.slice(1);
-          updated.push({
-            id: `custom-${key}`,
-            label: `${capitalized} Link`,
-            key: key,
-            url: data[key],
-            placeholder: `https://${key}.com`,
-            isDefault: false,
-          });
-        }
-      });
-
-      setLinks(updated);
-      setSavedLinks(updated);
-      localStorage.setItem("admin_social_links_config_v2", JSON.stringify(updated));
-    };
-
-    fetchConfig();
-  }, []);
-
-  const handleUrlChange = (id, newUrl) => {
-    setLinks((prev) => prev.map((item) => (item.id === id ? { ...item, url: newUrl } : item)));
-  };
-
-  const handleRemoveLink = (id) => {
-    setLinks((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const handleAddCustomLink = (e) => {
-    e.preventDefault();
-    setModalError("");
-
-    if (!newPlatformName.trim()) {
-      setModalError("Please enter a platform name.");
-      return;
+      setItems(rows);
+      setTotalPages(Math.max(1, pag?.total_page ?? 1));
+      setTotalRecords(pag?.total_records ?? rows.length);
+    } catch (err) {
+      setApiError(getApiError(err));
+    } finally {
+      setLoading(false);
     }
+  }, [page, search, statusF, refresh]);
 
-    if (!newPlatformUrl.trim()) {
-      setModalError("Please enter a platform URL.");
-      return;
-    }
+  useEffect(() => {
+    fetchLinks();
+  }, [fetchLinks]);
 
-    const trimmedUrl = newPlatformUrl.trim();
-    const check = validateUrl(trimmedUrl);
-    if (!check.valid) {
-      setModalError(check.error);
-      return;
-    }
-
-    const key = newPlatformName.trim().toLowerCase().replace(/\s+/g, "_");
-    const label = `${newPlatformName.trim()} Link`;
-
-    const newLink = {
-      id: `custom-${Date.now()}`,
-      label,
-      key,
-      url: trimmedUrl,
-      placeholder: `https://${key}.com`,
-      isDefault: false,
-    };
-
-    setLinks((prev) => [...prev, newLink]);
-    setNewPlatformName("");
-    setNewPlatformUrl("");
-    setModalError("");
-    setShowAddModal(false);
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    setLinks(savedLinks);
-    setIsEditing(false);
-  };
-
-  const handleUpdate = async (e) => {
-    e.preventDefault();
-    if (!isEditing) return;
-
-    // Frontend validation: check all filled URLs
-    for (const item of links) {
-      if (item.url && item.url.trim()) {
-        const check = validateUrl(item.url);
-        if (!check.valid) {
-          setFeedback({
-            type: "error",
-            message: `Invalid URL in "${item.label}": ${check.error}. Example: https://${item.key || "example"}.com`,
-          });
-          return;
-        }
-      }
-    }
-
-    setSaving(true);
-    setFeedback(null);
-
-    // Build payload: both key-value pairs and structured array for backend flexibility
-    const payload = {
-      links: links,
-    };
-    links.forEach((item) => {
-      payload[item.key] = item.url;
+  // Selection handlers
+  const allPageSelected = items.length > 0 && items.every((r) => selectedIds.has(r.id));
+  const handleSelectRow = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
+  };
 
+  const handleSelectAll = () => {
+    const ids = items.map((r) => r.id);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) ids.forEach((id) => next.delete(id));
+      else ids.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
+  // Modal open handlers
+  const openAdd = () => {
+    setModalErrors({});
+    setModal({ mode: "add", data: { ...emptyForm } });
+  };
+
+  const openEdit = async (row) => {
+    setModalErrors({});
     try {
-      const res = await axios.post(`${CONFIG_API}/social-links`, payload, { headers: authHeaders() });
+      const res = await axios.post(`${CONFIG_API}/social-links/details/${row.id}`, {}, { headers: authHeaders() });
+      const d = isApiSuccess(res) && res.data?._data ? res.data._data : row;
+      setModal({
+        mode: "edit",
+        data: {
+          id: d._id ?? d.id ?? row.id,
+          platform: d.platform ?? row.platform,
+          link: d.link ?? row.link,
+          order: typeof d.order === "number" ? d.order : Number(d.order) || 0,
+          status: d.status === true || d.status === "true" || d.status === "Active" ? "Active" : "Inactive",
+        },
+      });
+    } catch {
+      setModal({ mode: "edit", data: { ...row } });
+    }
+  };
+
+  const setField = (key, value) => {
+    setModal((m) => ({ ...m, data: { ...m.data, [key]: value } }));
+    if (modalErrors[key]) setModalErrors((prev) => ({ ...prev, [key]: "" }));
+  };
+
+  // Create / Update
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const d = modal.data;
+    const nextErrors = {};
+
+    if (!d.platform.trim()) {
+      nextErrors.platform = "Platform name is required";
+    }
+    if (d.link && d.link.trim()) {
+      const check = validateUrl(d.link.trim());
+      if (!check.valid) nextErrors.link = check.error;
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setModalErrors(nextErrors);
+      return;
+    }
+
+    setModalErrors({});
+    setSaving(true);
+    try {
+      const payload = {
+        platform: d.platform.trim(),
+        link: d.link.trim(),
+        order: Number(d.order) || 0,
+        status: d.status === "Active",
+      };
+
+      const res = modal.mode === "add"
+        ? await axios.post(`${CONFIG_API}/social-links/create`, payload, { headers: authHeaders() })
+        : await axios.put(`${CONFIG_API}/social-links/update/${d.id}`, payload, { headers: authHeaders() });
+
       if (!isApiSuccess(res)) {
-        setFeedback({ type: "error", message: getApiError(res) });
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
         return;
       }
-      setSavedLinks(links);
-      localStorage.setItem("admin_social_links_config_v2", JSON.stringify(links));
-      setIsEditing(false);
-      setFeedback({ type: "success", message: getApiSuccess(res, "Configuration updated successfully!") });
+
+      showToast(
+        getApiSuccess(res, modal.mode === "add" ? "Social link created successfully" : "Social link updated successfully"),
+        "success"
+      );
+      setModal(null);
+      setRefresh((n) => n + 1);
     } catch (err) {
-      setFeedback({ type: "error", message: getApiError(err) });
+      const fieldErrs = getFieldErrors(err);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(err), "error");
     } finally {
       setSaving(false);
-      setTimeout(() => setFeedback(null), 4000);
+    }
+  };
+
+  // Toggle status (single)
+  const toggleStatus = async (row) => {
+    try {
+      const res = await axios.put(`${CONFIG_API}/social-links/changeStatus`, { ids: [row.id] }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated"), "success");
+      setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+    }
+  };
+
+  // Toggle status (bulk)
+  const handleBulkChangeStatus = async () => {
+    const ids = Array.from(selectedIds);
+    try {
+      const res = await axios.put(`${CONFIG_API}/social-links/changeStatus`, { ids }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, `Updated status for ${ids.length} link(s)`), "success");
+      setSelectedIds(new Set());
+      setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+    }
+  };
+
+  // Delete (single & bulk)
+  const confirmDelete = async () => {
+    setDeleting(true);
+    const isBulk = Boolean(delTarget.bulk);
+    const ids = isBulk ? Array.from(selectedIds) : [delTarget.id];
+    try {
+      const res = await axios.delete(`${CONFIG_API}/social-links/delete`, {
+        data: { ids },
+        headers: authHeaders(),
+      });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setDelTarget(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefresh((n) => n + 1);
+        }
+        return;
+      }
+      showToast(getApiSuccess(res, isBulk ? `Deleted ${ids.length} link(s)` : "Social link deleted"), "success");
+      if (isBulk) setSelectedIds(new Set());
+      setDelTarget(null);
+      if (items.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      } else {
+        setRefresh((n) => n + 1);
+      }
+    } catch (err) {
+      showToast(getApiError(err), "error");
+      setDelTarget(null);
+      if (isBulk) {
+        setSelectedIds(new Set());
+        setRefresh((n) => n + 1);
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
     <div className="space-y-4">
-      {/* Breadcrumb & Header */}
+      {/* Header & Breadcrumb */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-800">Configuration</h1>
+        <h1 className="text-2xl font-bold text-gray-800">Social Links Configuration</h1>
         <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
           <span className="text-emerald-600 font-medium">Dashboard</span>
           <span className="text-gray-400">/</span>
           <span className="text-gray-500">Configuration</span>
+          <span className="text-gray-400">/</span>
+          <span className="text-gray-500">Social Links</span>
         </div>
       </div>
 
       {/* Main Card */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 sm:p-8">
-        {/* Card Header with Right Corner Action Button */}
-        <div className="flex items-center justify-between pb-4 mb-6 border-b border-gray-100 flex-wrap gap-3">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-semibold text-gray-800">Social Links Configuration</h2>
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                isEditing
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-gray-100 text-gray-500 border-gray-200"
-              }`}
-            >
-              <FontAwesomeIcon icon={isEditing ? faLockOpen : faLock} className="text-[10px]" />
-              {isEditing ? "Editing Mode" : "Read-only"}
-            </span>
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+        {/* Toolbar */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-gray-100 flex-wrap">
+          {/* Search by platform */}
+          <div className="relative flex-1 max-w-xs">
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <input
+              type="text"
+              placeholder="Search platform…"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="w-full border border-gray-200 rounded-lg pl-8 pr-3 h-8 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
           </div>
 
-          {/* Right Corner Button Area */}
-          <div className="flex items-center gap-2">
+          {/* Status Filter */}
+          <div className="flex items-center gap-1.5">
+            {[
+              { label: "All", value: "" },
+              { label: "Active", value: "Active" },
+              { label: "Inactive", value: "Inactive" },
+            ].map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => {
+                  setStatusF(s.value);
+                  setPage(1);
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                  statusF === s.value
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-white text-gray-500 border-gray-200 hover:border-emerald-300"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Bulk Actions + Add */}
+          <div className="ml-auto flex items-center gap-2 flex-wrap">
+            <span className={`text-xs font-medium whitespace-nowrap ${selectedIds.size === 0 ? "text-gray-300" : "text-gray-500"}`}>
+              {selectedIds.size} selected
+            </span>
             <button
               type="button"
-              onClick={() => setShowAddModal(true)}
-              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 border border-emerald-200 transition cursor-pointer shadow-sm"
+              onClick={handleBulkChangeStatus}
+              disabled={selectedIds.size === 0}
+              className="px-3 py-1.5 rounded-full text-xs font-medium border border-gray-200 text-gray-600 bg-white hover:border-emerald-300 hover:text-emerald-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-              <FontAwesomeIcon icon={faPlus} className="text-xs text-emerald-600" />
+              Change Status
+            </button>
+            <button
+              type="button"
+              onClick={() => setDelTarget({ id: null, platform: `${selectedIds.size} social link(s)`, bulk: true })}
+              disabled={selectedIds.size === 0}
+              className="px-3 py-1.5 rounded-full text-xs font-medium border border-red-200 text-red-500 bg-white hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              onClick={openAdd}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm shadow-emerald-200 transition cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faPlus} className="text-[11px]" />
               <span>Add Social Link</span>
             </button>
-
-            {!isEditing ? (
-              <button
-                type="button"
-                onClick={() => setIsEditing(true)}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm shadow-emerald-200 transition cursor-pointer"
-              >
-                <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
-                <span>Edit Configuration</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleCancelEdit}
-                disabled={saving}
-                className="border border-gray-200 hover:bg-gray-50 text-gray-600 text-xs font-medium px-3.5 py-2 rounded-lg transition cursor-pointer"
-              >
-                Cancel
-              </button>
-            )}
           </div>
         </div>
 
-        {feedback && (
-          <div
-            className={`mb-6 px-4 py-3 rounded-lg text-xs flex items-center justify-between transition-all ${
-              feedback.type === "success"
-                ? "bg-emerald-50 border border-emerald-200 text-emerald-700"
-                : "bg-red-50 border border-red-200 text-red-700"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <FontAwesomeIcon icon={faCheck} className="text-sm" />
-              <span>{feedback.message}</span>
+        {/* Content */}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-emerald-500 text-2xl" />
+            <p className="text-xs text-gray-400">Loading social links…</p>
+          </div>
+        ) : apiError ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3">
+            <div className="w-10 h-10 rounded-full bg-red-50 text-red-400 flex items-center justify-center">
+              <FontAwesomeIcon icon={faTriangleExclamation} />
             </div>
-            <button onClick={() => setFeedback(null)} className="text-gray-400 hover:text-gray-600">
-              <FontAwesomeIcon icon={faXmark} />
+            <p className="text-xs text-red-500 font-medium">{apiError}</p>
+            <button
+              type="button"
+              onClick={() => setRefresh((n) => n + 1)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px]" /> Retry
             </button>
           </div>
-        )}
-
-        <form onSubmit={handleUpdate} className="space-y-6">
-          {/* Responsive grid of links */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {links.map((item) => {
-              const isUrlFilled = Boolean(item.url && item.url.trim());
-              const validation = isUrlFilled ? validateUrl(item.url) : { valid: true, error: "" };
-              const hasError = isEditing && isUrlFilled && !validation.valid;
-
-              return (
-                <div key={item.id} className="relative group">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-gray-600 flex items-center gap-1.5">
-                      <span>{item.label}</span>
-                      {!item.isDefault && (
-                        <span className="text-[10px] bg-emerald-50 text-emerald-600 px-1.5 py-0.2 rounded font-normal">
-                          Custom
-                        </span>
-                      )}
-                    </label>
-
-                    {/* Delete button (only when in edit mode) */}
-                    {isEditing && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveLink(item.id)}
-                        title={`Remove ${item.label}`}
-                        className="text-gray-400 hover:text-red-500 transition text-xs p-1 cursor-pointer"
-                      >
-                        <FontAwesomeIcon icon={faTrash} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="relative flex flex-col">
-                    <div className="relative flex items-center">
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100 bg-gray-50/60">
+                    <th className="px-4 py-3 w-8">
                       <input
-                        type="text"
-                        disabled={!isEditing}
-                        placeholder={item.placeholder || "https://..."}
-                        value={item.url}
-                        onChange={(e) => handleUrlChange(item.id, e.target.value)}
-                        className={`w-full border rounded-lg px-3.5 py-2.5 text-xs transition ${
-                          !isEditing
-                            ? "bg-[#f8fafc] text-gray-500 border-gray-200 cursor-not-allowed select-none"
-                            : hasError
-                            ? "bg-red-50/20 text-red-900 border-red-300 focus:outline-none focus:ring-2 focus:ring-red-400"
-                            : "bg-white text-gray-800 border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                        }`}
+                        type="checkbox"
+                        checked={allPageSelected}
+                        onChange={handleSelectAll}
+                        className="w-3.5 h-3.5 rounded border-gray-300 text-emerald-600 cursor-pointer accent-emerald-600"
                       />
-                    </div>
-
-                    {/* Inline URL Validation Warning / Auto-fix helper */}
-                    {hasError && (
-                      <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-red-600">
-                        <span className="flex items-center gap-1">
-                          <FontAwesomeIcon icon={faCircleExclamation} className="text-[10px]" />
-                          <span>{validation.error}</span>
-                        </span>
-                        {validation.suggestedFix && (
-                          <button
-                            type="button"
-                            onClick={() => handleUrlChange(item.id, validation.suggestedFix)}
-                            className="text-emerald-700 hover:text-emerald-800 font-semibold underline text-[10px] cursor-pointer whitespace-nowrap"
-                          >
-                            Add https://
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Bottom Action Area */}
-          <div className="pt-5 border-t border-gray-100 flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <button
-                type="submit"
-                disabled={!isEditing || saving}
-                className={`text-xs font-semibold px-5 py-2.5 rounded-lg flex items-center gap-2 transition select-none ${
-                  !isEditing
-                    ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                    : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-200 cursor-pointer"
-                }`}
-                title={!isEditing ? "Click 'Edit Configuration' button at top right to enable editing" : "Save configuration"}
-              >
-                <FontAwesomeIcon icon={saving ? faSpinner : faFloppyDisk} className={saving ? "animate-spin" : ""} />
-                <span>{saving ? "Updating..." : "Update Configuration"}</span>
-              </button>
+                    </th>
+                    {["S.No", "Platform", "Link", "Order", "Status", "Actions"].map((h) => (
+                      <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {items.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-14">
+                        <div className="flex flex-col items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-gray-50 text-gray-300 flex items-center justify-center">
+                            <FontAwesomeIcon icon={faGlobe} className="text-lg" />
+                          </div>
+                          <p className="text-xs text-gray-400">No social links found.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    items.map((row, idx) => (
+                      <tr key={row.id} className={`hover:bg-gray-50/60 transition-colors ${selectedIds.has(row.id) ? "bg-emerald-50/40" : ""}`}>
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(row.id)}
+                            onChange={() => handleSelectRow(row.id)}
+                            className="w-3.5 h-3.5 rounded border-gray-300 text-emerald-600 cursor-pointer accent-emerald-600"
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-400">
+                          {(page - 1) * PER_PAGE + idx + 1}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                              <FontAwesomeIcon icon={faGlobe} className="text-xs" />
+                            </div>
+                            <span className="text-xs font-semibold text-gray-800">{row.platform}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 max-w-xs">
+                          {row.link ? (
+                            <a
+                              href={row.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs text-emerald-700 hover:underline truncate max-w-full"
+                              title={row.link}
+                            >
+                              <span className="truncate">{row.link}</span>
+                              <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[10px] shrink-0" />
+                            </a>
+                          ) : (
+                            <span className="text-xs text-gray-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-600 font-mono">{row.order}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusCls[row.status]}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusDot[row.status]}`} />
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => toggleStatus(row)}
+                              title="Change Status"
+                              className="w-7 h-7 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                            >
+                              <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(row)}
+                              title="Edit"
+                              className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors cursor-pointer"
+                            >
+                              <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDelTarget(row)}
+                              title="Delete"
+                              className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors cursor-pointer"
+                            >
+                              <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
 
-            <p className="text-[11px] text-gray-400">
-              {!isEditing ? (
-                <>
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-gray-300 mr-1.5"></span>
-                  Inputs are locked. Click <span className="font-medium text-gray-600">"Edit Configuration"</span> at top right to edit and save.
-                </>
-              ) : (
-                <>
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
-                  <span className="text-emerald-700 font-medium">Editing enabled:</span> Click <span className="font-semibold text-emerald-800">"Update Configuration"</span> to save your changes.
-                </>
-              )}
-            </p>
-          </div>
-        </form>
+            <CatalogPagination
+              page={page}
+              totalPages={totalPages}
+              totalRecords={totalRecords}
+              limit={PER_PAGE}
+              onPageChange={setPage}
+            />
+          </>
+        )}
       </div>
 
-      {/* Add Custom Social Link Modal */}
-      {showAddModal && (
+      {/* Add / Edit Modal */}
+      {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <FontAwesomeIcon icon={faGlobe} className="text-emerald-600 text-sm" />
-                <h2 className="text-sm font-semibold text-gray-800">Add New Social Link</h2>
+                <h2 className="text-sm font-semibold text-gray-800">
+                  {modal.mode === "add" ? "Add Social Link" : "Edit Social Link"}
+                </h2>
               </div>
               <button
-                onClick={() => setShowAddModal(false)}
+                type="button"
+                onClick={() => { setModal(null); setModalErrors({}); }}
                 className="w-7 h-7 rounded-md hover:bg-gray-100 text-gray-400 flex items-center justify-center cursor-pointer"
               >
                 <FontAwesomeIcon icon={faXmark} />
               </button>
             </div>
 
-            <form onSubmit={handleAddCustomLink} className="p-6 space-y-4">
+            <form onSubmit={handleSave} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1.5">Platform Name *</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. WhatsApp, Discord, TikTok"
-                  value={newPlatformName}
-                  onChange={(e) => {
-                    setNewPlatformName(e.target.value);
-                    if (modalError) setModalError("");
-                  }}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="e.g. Facebook, Instagram, WhatsApp"
+                  value={modal.data.platform}
+                  onChange={(e) => setField("platform", e.target.value)}
+                  className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${
+                    modalErrors.platform ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-emerald-500"
+                  }`}
                 />
+                {modalErrors.platform && (
+                  <p className="text-[11px] text-red-500 mt-1">{modalErrors.platform}</p>
+                )}
 
-                {/* Quick suggestions */}
-                <div className="flex items-center gap-1.5 flex-wrap mt-2">
-                  <span className="text-[10px] text-gray-400">Quick:</span>
-                  {POPULAR_PLATFORMS.slice(0, 5).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => {
-                        setNewPlatformName(p);
-                        if (modalError) setModalError("");
-                        if (!newPlatformUrl) {
-                          setNewPlatformUrl(`https://${p.toLowerCase()}.com`);
-                        }
-                      }}
-                      className="text-[10px] bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 px-2 py-0.5 rounded transition cursor-pointer"
-                    >
-                      +{p}
-                    </button>
-                  ))}
-                </div>
+                {modal.mode === "add" && (
+                  <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                    <span className="text-[10px] text-gray-400">Quick:</span>
+                    {POPULAR_PLATFORMS.slice(0, 5).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => {
+                          setField("platform", p);
+                          if (!modal.data.link) {
+                            setField("link", `https://${p.toLowerCase()}.com`);
+                          }
+                        }}
+                        className="text-[10px] bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 px-2 py-0.5 rounded transition cursor-pointer"
+                      >
+                        +{p}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Platform URL *</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">Link URL</label>
                 <input
                   type="text"
-                  required
                   placeholder="https://..."
-                  value={newPlatformUrl}
-                  onChange={(e) => {
-                    setNewPlatformUrl(e.target.value);
-                    if (modalError) setModalError("");
-                  }}
+                  value={modal.data.link}
+                  onChange={(e) => setField("link", e.target.value)}
                   className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${
-                    modalError ? "border-red-400 focus:ring-red-400 bg-red-50/20" : "border-gray-200 focus:ring-emerald-500"
+                    modalErrors.link ? "border-red-400 focus:ring-red-200 bg-red-50/20" : "border-gray-200 focus:ring-emerald-500"
                   }`}
                 />
-                {modalError && (
+                {modalErrors.link && (
                   <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-red-600">
                     <span className="flex items-center gap-1">
                       <FontAwesomeIcon icon={faCircleExclamation} className="text-[10px]" />
-                      <span>{modalError}</span>
+                      <span>{modalErrors.link}</span>
                     </span>
-                    {!/^https?:\/\//i.test(newPlatformUrl.trim()) && newPlatformUrl.trim().includes(".") && (
+                    {modal.data.link.trim() && !/^https?:\/\//i.test(modal.data.link.trim()) && modal.data.link.trim().includes(".") && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setNewPlatformUrl(`https://${newPlatformUrl.trim()}`);
-                          setModalError("");
-                        }}
+                        onClick={() => setField("link", `https://${modal.data.link.trim()}`)}
                         className="text-emerald-700 hover:text-emerald-800 font-semibold underline text-[10px] cursor-pointer whitespace-nowrap"
                       >
                         Add https://
@@ -544,29 +637,93 @@ export default function SocialLinksSection() {
                     )}
                   </div>
                 )}
-                <p className="text-[10px] text-gray-400 mt-1">Must be a valid web URL starting with https:// or http://</p>
+                <p className="text-[10px] text-gray-400 mt-1">Must be a complete HTTP or HTTPS URL (optional)</p>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Display Order</label>
+                  <input
+                    type="number"
+                    value={modal.data.order}
+                    onChange={(e) => setField("order", e.target.value === "" ? 0 : Number(e.target.value))}
+                    className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${
+                      modalErrors.order ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-emerald-500"
+                    }`}
+                  />
+                  {modalErrors.order && <p className="text-[11px] text-red-500 mt-1">{modalErrors.order}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Status</label>
+                  <select
+                    value={modal.data.status}
+                    onChange={(e) => setField("status", e.target.value)}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition"
+                  onClick={() => { setModal(null); setModalErrors({}); }}
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <FontAwesomeIcon icon={faPlus} className="text-xs" />
-                  <span>Add Link</span>
+                  {saving && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-xs" />}
+                  {modal.mode === "add" ? "Create Link" : "Save Changes"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      {delTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div className="w-11 h-11 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-4">
+              <FontAwesomeIcon icon={faTrash} />
+            </div>
+            <h3 className="text-sm font-semibold text-gray-800 text-center mb-1">Delete Social Link?</h3>
+            <p className="text-xs text-gray-500 text-center mb-6">
+              <strong>{delTarget.platform}</strong> will be removed.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setDelTarget(null)}
+                disabled={deleting}
+                className="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="flex-1 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {deleting && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[10px]" />}
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }
