@@ -17,6 +17,7 @@ import {
   faCircleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import { getToken } from "@/lib/adminApi";
+import { getApiError, getApiSuccess, isApiSuccess } from "@/lib/apiError";
 
 const CONFIG_API = process.env.NEXT_PUBLIC_CONFIGURATION_API_BASE || "http://localhost:8000/api/admin/configuration";
 
@@ -102,7 +103,10 @@ export default function SocialLinksSection() {
           parseAndSetLinks(data);
           return;
         }
-      } catch {
+      } catch (err) {
+        if (err?.response) {
+          setFeedback({ type: "error", message: getApiError(err) });
+        }
         // Fallback to localStorage
         const saved = localStorage.getItem("admin_social_links_config_v2");
         if (saved) {
@@ -113,7 +117,9 @@ export default function SocialLinksSection() {
               setSavedLinks(parsed);
               return;
             }
-          } catch {}
+          } catch (parseErr) {
+            console.warn("[SocialLinksSection] Failed to parse saved links:", parseErr);
+          }
         }
       } finally {
         setLoading(false);
@@ -242,16 +248,16 @@ export default function SocialLinksSection() {
 
     try {
       const res = await axios.post(`${CONFIG_API}/social-links`, payload, { headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        setFeedback({ type: "error", message: getApiError(res) });
+        return;
+      }
       setSavedLinks(links);
       localStorage.setItem("admin_social_links_config_v2", JSON.stringify(links));
       setIsEditing(false);
-      setFeedback({ type: "success", message: res.data?._message || "Configuration updated successfully!" });
-    } catch {
-      // Local storage fallback
-      setSavedLinks(links);
-      localStorage.setItem("admin_social_links_config_v2", JSON.stringify(links));
-      setIsEditing(false);
-      setFeedback({ type: "success", message: "Configuration saved successfully!" });
+      setFeedback({ type: "success", message: getApiSuccess(res, "Configuration updated successfully!") });
+    } catch (err) {
+      setFeedback({ type: "error", message: getApiError(err) });
     } finally {
       setSaving(false);
       setTimeout(() => setFeedback(null), 4000);

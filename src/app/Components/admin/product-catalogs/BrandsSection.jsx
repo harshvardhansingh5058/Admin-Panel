@@ -9,9 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CatalogDeleteConfirm from "./shared/CatalogDeleteConfirm";
+import CatalogPagination from "./shared/CatalogPagination";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile } from "@/lib/apiError";
 
 // Direct backend API — base URL from env
-const API_BASE = process.env.NEXT_PUBLIC_BRAND_API_BASE;
+const API_BASE = process.env.NEXT_PUBLIC_BRAND_API_BASE || "http://localhost:8000/api/admin/brand";
 const STATUS_OPTIONS = ["Active", "Inactive"];
 const emptyForm = { name: "", image: null, imagePreview: "", status: "Active", order: 0 };
 
@@ -47,29 +50,44 @@ function BrandImage({ src, name }) {
 }
 
 // ── Create / Edit / View modal ───
-function BrandModal({ mode, item, onSave, onClose }) {
+function BrandModal({ mode, item, serverErrors, onInvalidImage, onSave, onClose }) {
   const isView = mode === "view";
   const [form, setForm] = useState(item ? { ...item, image: null, imagePreview: item.imageUrl || "" } : { ...emptyForm });
-  const [errors, setErrors] = useState([]);
+  const [errors, setErrors] = useState({});
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...serverErrors }));
+    }
+  }, [serverErrors]);
 
   const set = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
-    if (value) setErrors(prev => prev.filter(f => f !== field));
+    if (value !== "" && value !== null && value !== undefined) {
+      setErrors(prev => ({ ...prev, [field]: "" }));
+    }
   };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      e.target.value = "";
+      setErrors(prev => ({ ...prev, image: check.error }));
+      onInvalidImage?.(check.error);
+      return;
+    }
     const preview = URL.createObjectURL(file);
     setForm(prev => ({ ...prev, image: file, imagePreview: preview }));
-    setErrors(prev => prev.filter(f => f !== "name"));
+    setErrors(prev => ({ ...prev, image: "" }));
   };
 
   const handleSave = () => {
-    const blank = [];
-    if (!form.name.trim()) blank.push("name");
-    if (blank.length) { setErrors(blank); return; }
+    const next = {};
+    if (!form.name.trim()) next.name = "Brand name is required";
+    if (Object.keys(next).length) { setErrors(next); return; }
     onSave(form);
   };
 
@@ -109,6 +127,7 @@ function BrandModal({ mode, item, onSave, onClose }) {
               )}
             </div>
             {!isView && <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />}
+            {errors.image && <p className="text-[11px] text-red-500">{errors.image}</p>}
           </div>
 
           {/* ── Right: Form Fields ── */}
@@ -121,7 +140,7 @@ function BrandModal({ mode, item, onSave, onClose }) {
               ) : (
                 <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Luxora" className="h-9 text-xs" />
               )}
-              {errors.includes("name") && <p className="text-[11px] text-red-500 mt-1">Brand name is required</p>}
+              {errors.name && <p className="text-[11px] text-red-500 mt-1">{errors.name}</p>}
             </div>
 
             {/* Slug — view only */}
@@ -152,6 +171,7 @@ function BrandModal({ mode, item, onSave, onClose }) {
                 ) : (
                   <Input type="number" value={form.order} onChange={(e) => set("order", e.target.value)} placeholder="0" className="h-9 text-xs" />
                 )}
+                {errors.order && <p className="text-[11px] text-red-500 mt-1">{errors.order}</p>}
               </div>
             </div>
           </div>
@@ -175,11 +195,22 @@ export default function BrandsSection() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
+  const [modalErrors, setModalErrors] = useState({});
   const [pendingDelete, setPendingDelete] = useState(null); // { ids: [], label: string }
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
+  const [toast, setToast] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const PAGE_LIMIT = 10;
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   // Fetch brands list from API
   useEffect(() => {
@@ -188,10 +219,11 @@ export default function BrandsSection() {
         setLoading(true);
         setApiError(null);
 
-        const res = await axios.post(`${API_BASE}/view`);
+        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
 
         const baseUrl = res.data._baseUrl ?? "";
-        const brands = (res.data._data).map((b) => ({
+        const rawData = res.data._data ?? res.data.data ?? [];
+        const brands = (Array.isArray(rawData) ? rawData : []).map((b) => ({
           id: b._id ?? "",
           name: b.name ?? "",
           slug: b.slug ?? "",
@@ -201,16 +233,22 @@ export default function BrandsSection() {
         }));
 
         setItems(brands);
+        const pag = res.data._paginate;
+        if (pag) {
+          setTotalPages(pag.total_page ?? 1);
+          setTotalRecords(pag.total_records ?? brands.length);
+        }
       } catch (error) {
-        console.error("[BrandsSection] Fetch failed:", error.message);
-        setApiError(error.message);
+        const msg = getApiError(error);
+        console.error("[BrandsSection] Fetch failed:", msg);
+        setApiError(msg);
       } finally {
         setLoading(false);
       }
     };
 
     fetchBrands();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, page]);
 
   // Live search filter
   const filtered = items.filter(i =>
@@ -220,6 +258,7 @@ export default function BrandsSection() {
 
   const handleSave = async (form) => {
     const isStatusActive = form.status === "Active";
+    setModalErrors({});
 
     // Use FormData to support file upload
     const fd = new FormData();
@@ -228,28 +267,32 @@ export default function BrandsSection() {
     fd.append("order", form.order);
     if (form.image) fd.append("image", form.image);
 
-    if (modal.mode === "create") {
-      try {
-        await axios.post(`${API_BASE}/create`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Failed to create brand: ${error.message}`);
+    try {
+      const res = modal.mode === "create"
+        ? await axios.post(`${API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } })
+        : await axios.put(`${API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) {
+          setModalErrors(fieldErrs);
+        } else {
+          showToast(getApiError(res), "error");
+        }
         return;
       }
-    } else if (modal.mode === "edit") {
-      try {
-        await axios.put(`${API_BASE}/update/${form.id}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Failed to update brand: ${error.message}`);
-        return;
+
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Brand created successfully" : "Brand updated successfully"), "success");
+      setRefreshTrigger(prev => prev + 1);
+      setModal(null);
+    } catch (error) {
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) {
+        setModalErrors(fieldErrs);
+      } else {
+        showToast(getApiError(error), "error");
       }
     }
-    setModal(null);
   };
 
   const handleSelectRow = (id) => {
@@ -268,33 +311,59 @@ export default function BrandsSection() {
 
   const handleBulkChangeStatus = async () => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setSelectedIds(new Set());
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status update failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   // Single-row: toggle status
   const handleRowChangeStatus = async (item) => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status toggle failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   // Unified delete — single or bulk
   const confirmDelete = async () => {
+    const isBulk = pendingDelete.ids.length > 1;
     try {
-      await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      const res = await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setPendingDelete(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefreshTrigger(prev => prev + 1);
+        }
+        return;
+      }
+      showToast(getApiSuccess(res, "Brand deleted successfully"), "success");
       setSelectedIds(new Set());
       setPendingDelete(null);
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Delete failed: ${error.message}`);
+      showToast(getApiError(error), "error");
+      setPendingDelete(null);
+      if (isBulk) {
+        setSelectedIds(new Set());
+        setRefreshTrigger(prev => prev + 1);
+      }
     }
   };
 
@@ -311,7 +380,10 @@ export default function BrandsSection() {
           <Input
             placeholder="Search brands…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="pl-8 h-8 text-xs"
           />
         </div>
@@ -357,9 +429,10 @@ export default function BrandsSection() {
         </div>
       )}
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-auto flex-1 min-h-0">
-        <table className="w-full text-sm">
+      {/* Table Card */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div className="overflow-auto flex-1 min-h-0">
+          <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/60">
               <th className="w-10 px-4 py-3">
@@ -450,12 +523,24 @@ export default function BrandsSection() {
         </table>
       </div>
 
+      {/* Pagination */}
+      <CatalogPagination
+        page={page}
+        totalPages={totalPages}
+        totalRecords={totalRecords}
+        limit={PAGE_LIMIT}
+        onPageChange={setPage}
+      />
+    </div>
+
       {modal && (
         <BrandModal
           mode={modal.mode}
           item={modal.item}
+          serverErrors={modalErrors}
+          onInvalidImage={(msg) => showToast(msg, "error")}
           onSave={handleSave}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
         />
       )}
 
@@ -466,6 +551,8 @@ export default function BrandsSection() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
+
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react'
 import { adminApi as api, clearToken, initAuthHeader } from '@/lib/adminApi'
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile } from '@/lib/apiError'
 import { useRouter } from 'next/navigation'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -126,10 +127,7 @@ export default function AdminProfile() {
           savedImgPreview.current = fullImgUrl   // save full URL for Cancel restore
         }
       } catch (err) {
-        showToast(
-          err.response?.data?._message || err.response?.data?.message || 'Failed to load profile',
-          'error'
-        )
+        showToast(getApiError(err), 'error')
       } finally {
         setLoading(false)
       }
@@ -141,6 +139,12 @@ export default function AdminProfile() {
   const handleImageSelect = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const check = validateImageFile(file)
+    if (!check.valid) {
+      e.target.value = ''
+      showToast(check.error, 'error')
+      return
+    }
     const reader = new FileReader()
     reader.onload = (ev) => setImgPreview(ev.target.result)
     reader.readAsDataURL(file)
@@ -170,6 +174,13 @@ export default function AdminProfile() {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
 
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res)
+        if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+        else showToast(getApiError(res), 'error')
+        return
+      }
+
       // Sync state with server response — same pattern as BrandsSection
       const baseUrl = res.data?._baseUrl ?? ''
       const updated = res.data?._data || res.data?.data || res.data
@@ -194,27 +205,29 @@ export default function AdminProfile() {
         }
       }
 
-      showToast('Profile updated successfully!')
+      showToast(getApiSuccess(res, 'Profile updated successfully!'))
       setIsEditing(false)   // lock fields after successful save
       // Update snapshot
       savedProfile.current = { ...profile }
     } catch (err) {
-      showToast(
-        err.response?.data?._message || err.response?.data?.message || 'Failed to update profile',
-        'error'
-      )
+      const fieldErrs = getFieldErrors(err)
+      if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+      else showToast(getApiError(err), 'error')
     } finally {
       setSaving(false)
     }
   }
 
 
-  // ── Change password ───────────────────────────────────────────────────────────
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\S{8,}$/
+
+// ── Change password ───────────────────────────────────────────────────────────
   const validatePwd = () => {
     const next = {}
     if (!pwd.current.trim())      next.current = 'Current password is required'
     if (!pwd.newPwd.trim())       next.newPwd  = 'New password is required'
-    else if (pwd.newPwd.length < 6) next.newPwd = 'Minimum 6 characters'
+    else if (!STRONG_PASSWORD_REGEX.test(pwd.newPwd))
+      next.newPwd = 'New password must be 8+ characters and include uppercase, lowercase, number and special character'
     if (pwd.newPwd !== pwd.confirm) next.confirm = 'Passwords do not match'
     setPwdErrors(next)
     return Object.keys(next).length === 0
@@ -224,15 +237,29 @@ export default function AdminProfile() {
     if (!validatePwd()) return
     setPwdSaving(true)
     try {
-      await api.put('/change-password', {
+      const res = await api.put('/change-password', {
         currentPassword:  pwd.current,
         newPassword:      pwd.newPwd,
         confirmPassword:  pwd.confirm,
       })
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res)
+        if (fieldErrs.currentPassword && !fieldErrs.current) fieldErrs.current = fieldErrs.currentPassword
+        if (fieldErrs.newPassword && !fieldErrs.newPwd) fieldErrs.newPwd = fieldErrs.newPassword
+        if (fieldErrs.confirmPassword && !fieldErrs.confirm) fieldErrs.confirm = fieldErrs.confirmPassword
+        if (Object.keys(fieldErrs).length > 0) setPwdErrors(fieldErrs)
+        else showToast(getApiError(res), 'error')
+        return
+      }
       setPwd({ current: '', newPwd: '', confirm: '' })
-      showToast('Password changed successfully!')
+      showToast(getApiSuccess(res, 'Password changed successfully!'))
     } catch (err) {
-      showToast(err.response?.data?._message || err.response?.data?.message || 'Failed to change password', 'error')
+      const fieldErrs = getFieldErrors(err)
+      if (fieldErrs.currentPassword && !fieldErrs.current) fieldErrs.current = fieldErrs.currentPassword
+      if (fieldErrs.newPassword && !fieldErrs.newPwd) fieldErrs.newPwd = fieldErrs.newPassword
+      if (fieldErrs.confirmPassword && !fieldErrs.confirm) fieldErrs.confirm = fieldErrs.confirmPassword
+      if (Object.keys(fieldErrs).length > 0) setPwdErrors(fieldErrs)
+      else showToast(getApiError(err), 'error')
     } finally {
       setPwdSaving(false)
     }
@@ -340,8 +367,8 @@ export default function AdminProfile() {
           <InputField label="Full Name"      id="p-name"  value={profile.name}           onChange={set('name')}  error={errors.name}  disabled={!isEditing} />
           <InputField label="Email Address"  id="p-email" type="email" value={profile.email} onChange={set('email')} disabled
             placeholder="Email cannot be changed" />
-          <InputField label="Phone"          id="p-phone" type="tel" value={profile.phone}    onChange={set('phone')} disabled={!isEditing} />
-          <InputField label="Alternate Phone" id="p-alt"  type="tel" value={profile.alternatePhone} onChange={set('alternatePhone')} disabled={!isEditing} />
+          <InputField label="Phone"          id="p-phone" type="tel" value={profile.phone}    onChange={set('phone')} error={errors.phone} disabled={!isEditing} />
+          <InputField label="Alternate Phone" id="p-alt"  type="tel" value={profile.alternatePhone} onChange={set('alternatePhone')} error={errors.alternatePhone} disabled={!isEditing} />
         </div>
       </Section>
 
@@ -349,12 +376,12 @@ export default function AdminProfile() {
       <Section title="Address Details" description="Your location and address information">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <InputField label="Address" id="p-addr" value={profile.address} onChange={set('address')} disabled={!isEditing} />
+            <InputField label="Address" id="p-addr" value={profile.address} onChange={set('address')} error={errors.address} disabled={!isEditing} />
           </div>
-          <InputField label="City"     id="p-city"    value={profile.city}    onChange={set('city')}    disabled={!isEditing} />
-          <InputField label="State"    id="p-state"   value={profile.state}   onChange={set('state')}   disabled={!isEditing} />
-          <InputField label="Country"  id="p-country" value={profile.country} onChange={set('country')} disabled={!isEditing} />
-          <InputField label="Pincode"  id="p-pin"     value={profile.pincode} onChange={set('pincode')} disabled={!isEditing} />
+          <InputField label="City"     id="p-city"    value={profile.city}    onChange={set('city')}    error={errors.city}    disabled={!isEditing} />
+          <InputField label="State"    id="p-state"   value={profile.state}   onChange={set('state')}   error={errors.state}   disabled={!isEditing} />
+          <InputField label="Country"  id="p-country" value={profile.country} onChange={set('country')} error={errors.country} disabled={!isEditing} />
+          <InputField label="Pincode"  id="p-pin"     value={profile.pincode} onChange={set('pincode')} error={errors.pincode} disabled={!isEditing} />
         </div>
       </Section>
 

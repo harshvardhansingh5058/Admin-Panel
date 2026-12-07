@@ -12,9 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CatalogDeleteConfirm from "../product-catalogs/shared/CatalogDeleteConfirm";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile } from "@/lib/apiError";
 
 // API base
-const API_BASE = process.env.NEXT_PUBLIC_SLIDER_API_BASE;
+const API_BASE = process.env.NEXT_PUBLIC_SLIDER_API_BASE || "http://localhost:8000/api/admin/slider";
 const STATUS_OPTIONS = ["Active", "Inactive"];
 const emptyForm = { name: "", image: null, imagePreview: "", order: 0, status: "Active" };
 
@@ -51,14 +53,20 @@ function SliderThumb({ src }) {
 }
 
 // ── Modal (Create / Edit / View) ───
-function SliderModal({ mode, item, onSave, onClose }) {
+function SliderModal({ mode, item, serverErrors, onInvalidImage, onSave, onClose }) {
   const isView = mode === "view";
   const [form, setForm] = useState(
     item ? { ...item, image: null, imagePreview: item.imageUrl || "" } : { ...emptyForm }
   );
-  const [errors, setErrors] = useState([]);
+  const [errors, setErrors] = useState({});
   const [viewLoading, setViewLoading] = useState(false);
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      setErrors(prev => ({ ...prev, ...serverErrors }));
+    }
+  }, [serverErrors]);
 
   // view mode: fetch fresh detail from API
   useEffect(() => {
@@ -92,19 +100,29 @@ function SliderModal({ mode, item, onSave, onClose }) {
 
   const set = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
-    if (value) setErrors(prev => prev.filter(f => f !== field));
+    if (value !== "" && value !== null && value !== undefined) {
+      setErrors(prev => ({ ...prev, [field]: "" }));
+    }
   };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      e.target.value = "";
+      setErrors(prev => ({ ...prev, image: check.error }));
+      onInvalidImage?.(check.error);
+      return;
+    }
+    setErrors(prev => ({ ...prev, image: "" }));
     setForm(prev => ({ ...prev, image: file, imagePreview: URL.createObjectURL(file) }));
   };
 
   const handleSave = () => {
-    const blank = [];
-    if (!form.name.trim()) blank.push("name");
-    if (blank.length) { setErrors(blank); return; }
+    const next = {};
+    if (!form.name.trim()) next.name = "Name is required";
+    if (Object.keys(next).length) { setErrors(next); return; }
     onSave(form);
   };
 
@@ -168,6 +186,7 @@ function SliderModal({ mode, item, onSave, onClose }) {
                 )}
               </div>
               {!isView && <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />}
+              {errors.image && <p className="text-[11px] text-red-500 mt-1">{errors.image}</p>}
             </div>
 
             {/* ── Right: Form Fields ── */}
@@ -180,7 +199,7 @@ function SliderModal({ mode, item, onSave, onClose }) {
                 ) : (
                   <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Summer Sale Banner" className="h-9 text-xs" />
                 )}
-                {errors.includes("name") && <p className="text-[11px] text-red-500 mt-1">Name is required</p>}
+                {errors.name && <p className="text-[11px] text-red-500 mt-1">{errors.name}</p>}
               </div>
 
               {/* Status */}
@@ -237,11 +256,18 @@ export default function SlidersSection() {
   const [items, setItems]                 = useState([]);
   const [search, setSearch]               = useState("");
   const [modal, setModal]                 = useState(null);
+  const [modalErrors, setModalErrors]     = useState({});
   const [pendingDelete, setPendingDelete] = useState(null);
   const [selectedIds, setSelectedIds]     = useState(new Set());
   const [loading, setLoading]             = useState(true);
   const [apiError, setApiError]           = useState(null);
+  const [toast, setToast]                 = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   // ── POST /view — fetch list ───
   useEffect(() => {
@@ -262,8 +288,9 @@ export default function SlidersSection() {
 
         setItems(data);
       } catch (error) {
-        console.error("[SlidersSection] Fetch failed:", error.message);
-        setApiError(error.message);
+        const msg = getApiError(error);
+        console.error("[SlidersSection] Fetch failed:", msg);
+        setApiError(msg);
       } finally {
         setLoading(false);
       }
@@ -279,6 +306,7 @@ export default function SlidersSection() {
 
   // ── POST /create  |  PUT /update/:id ───
   const handleSave = async (form) => {
+    setModalErrors({});
     const fd = new FormData();
     fd.append("name", form.name);
     fd.append("order", form.order);
@@ -286,21 +314,25 @@ export default function SlidersSection() {
     if (form.image) fd.append("image", form.image);
 
     try {
-      if (modal.mode === "create") {
-        await axios.post(`${API_BASE}/create`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      } else if (modal.mode === "edit") {
-        await axios.put(`${API_BASE}/update/${form.id}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
+      const res = modal.mode === "create"
+        ? await axios.post(`${API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } })
+        : await axios.put(`${API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
       }
+
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Slider created successfully" : "Slider updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
+      setModal(null);
     } catch (error) {
-      alert(`Failed to save: ${error.message}`);
-      return;
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(error), "error");
     }
-    setModal(null);
   };
 
   const handleSelectRow = (id) => {
@@ -320,33 +352,59 @@ export default function SlidersSection() {
   // ── PUT /changeStatus (bulk) ───
   const handleBulkChangeStatus = async () => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setSelectedIds(new Set());
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status update failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   // ── PUT /changeStatus (single row) ───
   const handleRowChangeStatus = async (item) => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status toggle failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   // ── DELETE /delete ───
   const confirmDelete = async () => {
+    const isBulk = pendingDelete.ids.length > 1;
     try {
-      await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      const res = await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setPendingDelete(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefreshTrigger(prev => prev + 1);
+        }
+        return;
+      }
+      showToast(getApiSuccess(res, "Slider deleted successfully"), "success");
       setSelectedIds(new Set());
       setPendingDelete(null);
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Delete failed: ${error.message}`);
+      showToast(getApiError(error), "error");
+      setPendingDelete(null);
+      if (isBulk) {
+        setSelectedIds(new Set());
+        setRefreshTrigger(prev => prev + 1);
+      }
     }
   };
 
@@ -486,8 +544,10 @@ export default function SlidersSection() {
         <SliderModal
           mode={modal.mode}
           item={modal.item}
+          serverErrors={modalErrors}
+          onInvalidImage={(msg) => showToast(msg, "error")}
           onSave={handleSave}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
         />
       )}
       {pendingDelete && (
@@ -497,6 +557,7 @@ export default function SlidersSection() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

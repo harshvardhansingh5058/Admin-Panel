@@ -9,9 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CatalogDeleteConfirm from "./shared/CatalogDeleteConfirm";
+import CatalogPagination from "./shared/CatalogPagination";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess } from "@/lib/apiError";
 
 // Direct backend API — base URL from env (NEXT_PUBLIC_ so Next.js exposes it client-side)
-const API_BASE = process.env.NEXT_PUBLIC_COLOUR_API_BASE;
+const API_BASE = process.env.NEXT_PUBLIC_COLOUR_API_BASE || "http://localhost:8000/api/admin/colour";
 const STATUS_OPTIONS = ["Active", "Inactive"];
 const emptyForm = { name: "", hex: "#000000", status: "Active", order: 0 };
 
@@ -39,44 +42,36 @@ function ColorSwatch({ hex, name }) {
 }
 
 // ── Create / Edit / View modal ───
-function ColorModal({ mode, item, onSave, onClose }) {
+function ColorModal({ mode, item, serverErrors, onSave, onClose }) {
   const isView = mode === "view";
   const [form, setForm] = useState(item ? { ...item } : { ...emptyForm });
+  const [errors, setErrors] = useState({});
 
-  // errors ek ARRAY hai — jis field ka naam isme maujood hai, uska error dikhega.
-  // "name" khaali → errors mein "name" add ho jaata hai
-  // "name" bhar diya → errors se "name" remove ho jaata hai
-  const [errors, setErrors] = useState([]);
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      const mapped = { ...serverErrors };
+      if (mapped.code && !mapped.hex) mapped.hex = mapped.code;
+      setErrors((prev) => ({ ...prev, ...mapped }));
+    }
+  }, [serverErrors]);
 
   const set = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
-
-    setErrors(prev => {
-      if (!value.trim()) {
-        // Blank hai — field ka naam array mein daalo (agar already nahi hai)
-        if (!prev.includes(field)) {
-          return [...prev, field];
-        }
-        return prev;
-      } else {
-        // Blank nahi hai — is field ka naam array se hata do
-        return prev.filter(f => f !== field);
-      }
-    });
-
-
+    if (typeof value === "string" && !value.trim() && (field === "name" || field === "hex")) {
+      setErrors(prev => ({ ...prev, [field]: field === "name" ? "Color name is required" : "Colour code is required" }));
+    } else {
+      setErrors(prev => ({ ...prev, [field]: "" }));
+    }
   };
 
   const handleSave = () => {
-    // Submit ke waqt final check — jo bhi required field abhi khaali hai, usko errors mein daal do
-    const requiredFields = ["name", "hex"];
-    const blankFields = requiredFields.filter(f => !form[f]?.trim());
-
-    if (blankFields.length > 0) {
-      setErrors(blankFields);
+    const next = {};
+    if (!form.name?.trim()) next.name = "Color name is required";
+    if (!form.hex?.trim()) next.hex = "Colour code is required";
+    if (Object.keys(next).length > 0) {
+      setErrors(next);
       return;
     }
-
     onSave(form);
   };
 
@@ -116,7 +111,7 @@ function ColorModal({ mode, item, onSave, onClose }) {
               ) : (
                 <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Midnight Blue" className="h-9 text-xs" />
               )}
-              {errors.includes("name") && <p className="text-[11px] text-red-500 mt-1">Color name is required</p>}
+              {errors.name && <p className="text-[11px] text-red-500 mt-1">{errors.name}</p>}
             </div>
 
             {/* Colour Code */}
@@ -133,7 +128,7 @@ function ColorModal({ mode, item, onSave, onClose }) {
                   <Input value={form.hex} onChange={(e) => set("hex", e.target.value)} placeholder="#000000" className="h-9 text-xs font-mono flex-1" />
                 </div>
               )}
-              {errors.includes("hex") && <p className="text-[11px] text-red-500 mt-1">Colour code is required</p>}
+              {errors.hex && <p className="text-[11px] text-red-500 mt-1">{errors.hex}</p>}
             </div>
 
             {/* Slug — view only */}
@@ -187,10 +182,21 @@ export default function ColorsSection() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
+  const [modalErrors, setModalErrors] = useState({});
   const [pendingDelete, setPendingDelete] = useState(null); // { ids: [], label: string }
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const PAGE_LIMIT = 10;
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   // Trigger state to refetch data from API
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -202,10 +208,11 @@ export default function ColorsSection() {
         setLoading(true);
         setApiError(null);
 
-        const res = await axios.post(`${API_BASE}/view`);
+        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
 
         // backend return structure contains '_data'
-        const colours = (res.data._data ?? []).map((c) => ({
+        const rawData = res.data._data ?? res.data.data ?? [];
+        const colours = (Array.isArray(rawData) ? rawData : []).map((c) => ({
           id: c._id ?? "",
           name: c.name ?? "",
           slug: c.slug ?? "",
@@ -215,16 +222,22 @@ export default function ColorsSection() {
         }));
 
         setItems(colours);
+        const pag = res.data._paginate;
+        if (pag) {
+          setTotalPages(pag.total_page ?? 1);
+          setTotalRecords(pag.total_records ?? colours.length);
+        }
       } catch (error) {
-        console.error("[ColorsSection] Fetch failed:", error.message);
-        setApiError(error.message);
+        const msg = getApiError(error);
+        console.error("[ColorsSection] Fetch failed:", msg);
+        setApiError(msg);
       } finally {
         setLoading(false);
       }
     };
 
     fetchColours();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, page]);
 
   // Live search filter across name, hex, and id
   const filtered = items.filter(i =>
@@ -235,34 +248,40 @@ export default function ColorsSection() {
 
   const handleSave = async (form) => {
     const isStatusActive = form.status === "Active";
-    if (modal.mode === "create") {
-      try {
-        await axios.post(`${API_BASE}/create`, {
-          name: form.name,
-          code: form.hex,
-          status: isStatusActive,
-          order: Number(form.order),
-        });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Failed to create colour: ${error.message}`);
+    setModalErrors({});
+    const payload = {
+      name: form.name,
+      code: form.hex,
+      status: isStatusActive,
+      order: Number(form.order),
+    };
+
+    try {
+      const res = modal.mode === "create"
+        ? await axios.post(`${API_BASE}/create`, payload)
+        : await axios.put(`${API_BASE}/update/${form.id}`, payload);
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) {
+          setModalErrors(fieldErrs);
+        } else {
+          showToast(getApiError(res), "error");
+        }
         return;
       }
-    } else if (modal.mode === "edit") {
-      try {
-        await axios.put(`${API_BASE}/update/${form.id}`, {
-          name: form.name,
-          code: form.hex,
-          status: isStatusActive,
-          order: Number(form.order),
-        });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Failed to update colour: ${error.message}`);
-        return;
+
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Colour created successfully" : "Colour updated successfully"), "success");
+      setRefreshTrigger(prev => prev + 1);
+      setModal(null);
+    } catch (error) {
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) {
+        setModalErrors(fieldErrs);
+      } else {
+        showToast(getApiError(error), "error");
       }
     }
-    setModal(null);
   };
 
   const handleSelectRow = (id) => {
@@ -289,33 +308,59 @@ export default function ColorsSection() {
 
   const handleBulkChangeStatus = async () => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setSelectedIds(new Set());
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status update failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   // Single-row: toggle status
   const handleRowChangeStatus = async (item) => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status toggle failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   // Unified delete — works for single row or bulk selection
   const confirmDelete = async () => {
+    const isBulk = pendingDelete.ids.length > 1;
     try {
-      await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      const res = await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setPendingDelete(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefreshTrigger(prev => prev + 1);
+        }
+        return;
+      }
+      showToast(getApiSuccess(res, "Colour deleted successfully"), "success");
       setSelectedIds(new Set());
       setPendingDelete(null);
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Delete failed: ${error.message}`);
+      showToast(getApiError(error), "error");
+      setPendingDelete(null);
+      if (isBulk) {
+        setSelectedIds(new Set());
+        setRefreshTrigger(prev => prev + 1);
+      }
     }
   };
 
@@ -333,7 +378,10 @@ export default function ColorsSection() {
           <Input
             placeholder="Search colors…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="pl-8 h-8 text-xs"
           />
         </div>
@@ -383,9 +431,10 @@ export default function ColorsSection() {
         </div>
       )}
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-auto flex-1 min-h-0">
-        <table className="w-full text-sm">
+      {/* Table Card */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div className="overflow-auto flex-1 min-h-0">
+          <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/60">
               {/* Select-all checkbox */}
@@ -478,12 +527,23 @@ export default function ColorsSection() {
         </table>
       </div>
 
+      {/* Pagination */}
+      <CatalogPagination
+        page={page}
+        totalPages={totalPages}
+        totalRecords={totalRecords}
+        limit={PAGE_LIMIT}
+        onPageChange={setPage}
+      />
+    </div>
+
       {modal && (
         <ColorModal
           mode={modal.mode}
           item={modal.item}
+          serverErrors={modalErrors}
           onSave={handleSave}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
         />
       )}
 
@@ -494,6 +554,8 @@ export default function ColorsSection() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
+
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

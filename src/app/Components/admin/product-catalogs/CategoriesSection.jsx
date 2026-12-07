@@ -13,14 +13,17 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CatalogDeleteConfirm from "./shared/CatalogDeleteConfirm";
+import CatalogPagination from "./shared/CatalogPagination";
 import LargeImageUploader from "./shared/LargeImageUploader";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile } from "@/lib/apiError";
 import {
   subCategoriesData as initialSubCategories,
   subSubCategoriesData as initialSubSubCategories,
 } from "./data/catalogData";
 
 // Direct backend API — base URLs from env
-const API_BASE = process.env.NEXT_PUBLIC_CATEGORY_API_BASE;
+const API_BASE = process.env.NEXT_PUBLIC_CATEGORY_API_BASE || "http://localhost:8000/api/admin/category";
 const SUB_CAT_API_BASE = process.env.NEXT_PUBLIC_SUB_CATEGORY_API_BASE || "http://localhost:8000/api/admin/sub-category";
 const SUB_SUB_CAT_API_BASE = process.env.NEXT_PUBLIC_SUB_SUB_CATEGORY_API_BASE || "http://localhost:8000/api/admin/sub-sub-category";
 const STATUS_OPTIONS = ["Active", "Inactive"];
@@ -59,7 +62,7 @@ function TableThumb({ src, alt }) {
 // ════════════
 // 1. MAIN CATEGORY MODAL (API Connected)
 // ════════════
-function MainCategoryModal({ mode, item, onSave, onClose }) {
+function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, onClose }) {
   const isView = mode === "view";
   const [form, setForm] = useState(
     item
@@ -68,6 +71,12 @@ function MainCategoryModal({ mode, item, onSave, onClose }) {
   );
   const [errors, setErrors] = useState({});
   const [viewLoading, setViewLoading] = useState(false);
+
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      setErrors(prev => ({ ...prev, ...serverErrors }));
+    }
+  }, [serverErrors]);
 
   // View mode: fetch fresh detail from API
   useEffect(() => {
@@ -106,6 +115,14 @@ function MainCategoryModal({ mode, item, onSave, onClose }) {
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      e.target.value = "";
+      setErrors(prev => ({ ...prev, image: check.error }));
+      onInvalidImage?.(check.error);
+      return;
+    }
+    setErrors(prev => ({ ...prev, image: "" }));
     setForm(prev => ({ ...prev, image: file, imagePreview: URL.createObjectURL(file) }));
   };
 
@@ -142,7 +159,8 @@ function MainCategoryModal({ mode, item, onSave, onClose }) {
                 imagePreview={form.imagePreview}
                 isView={isView}
                 onFileChange={handleImageChange}
-                onRemove={() => setForm(prev => ({ ...prev, image: null, imagePreview: "" }))}
+                onRemove={() => { setForm(prev => ({ ...prev, image: null, imagePreview: "" })); setErrors(prev => ({ ...prev, image: "" })); }}
+                error={errors.image}
                 className="h-full flex flex-col"
                 heightClass="h-full min-h-[220px]"
               />
@@ -255,7 +273,7 @@ function MainCategoryModal({ mode, item, onSave, onClose }) {
 // ════════════════════════════════════════════════════════════════════════════════
 // 2. SUB CATEGORY MODAL (API Connected)
 // ════════════════════════════════════════════════════════════════════════════════
-function SubCategoryModal({ mode, item, categories, onSave, onClose }) {
+function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage, onSave, onClose }) {
   const isView = mode === "view";
   const [form, setForm] = useState(
     item
@@ -264,6 +282,15 @@ function SubCategoryModal({ mode, item, categories, onSave, onClose }) {
   );
   const [errors, setErrors] = useState({});
   const [viewLoading, setViewLoading] = useState(false);
+
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      const mapped = { ...serverErrors };
+      const parentErr = mapped.parent_category_id || mapped.parentCategoryId || mapped.category;
+      if (parentErr && !mapped.parentId) mapped.parentId = parentErr;
+      setErrors(prev => ({ ...prev, ...mapped }));
+    }
+  }, [serverErrors]);
 
   // View mode: fetch fresh detail from API
   useEffect(() => {
@@ -303,6 +330,14 @@ function SubCategoryModal({ mode, item, categories, onSave, onClose }) {
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      e.target.value = "";
+      setErrors(prev => ({ ...prev, image: check.error }));
+      onInvalidImage?.(check.error);
+      return;
+    }
+    setErrors(prev => ({ ...prev, image: "" }));
     setForm(prev => ({ ...prev, image: file, imagePreview: URL.createObjectURL(file) }));
   };
 
@@ -341,7 +376,8 @@ function SubCategoryModal({ mode, item, categories, onSave, onClose }) {
                 imagePreview={form.imagePreview}
                 isView={isView}
                 onFileChange={handleImageChange}
-                onRemove={() => setForm(prev => ({ ...prev, image: null, imagePreview: "" }))}
+                onRemove={() => { setForm(prev => ({ ...prev, image: null, imagePreview: "" })); setErrors(prev => ({ ...prev, image: "" })); }}
+                error={errors.image}
                 className="h-full flex flex-col"
                 heightClass="h-full min-h-[220px]"
               />
@@ -481,7 +517,7 @@ function SubCategoryModal({ mode, item, categories, onSave, onClose }) {
 // ════════════════════════════════════════════════════════════════════════════════
 // 3. SUB SUB CATEGORY MODAL (API Connected)
 // ════════════════════════════════════════════════════════════════════════════════
-function SubSubCategoryModal({ mode, item, categories, subCategories, onSave, onClose }) {
+function SubSubCategoryModal({ mode, item, categories, subCategories, serverErrors, onInvalidImage, onSave, onClose }) {
   const isView = mode === "view";
   const [form, setForm] = useState(
     item
@@ -490,6 +526,17 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, onSave, on
   );
   const [errors, setErrors] = useState({});
   const [viewLoading, setViewLoading] = useState(false);
+
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      const mapped = { ...serverErrors };
+      const grandErr = mapped.parent_category_id || mapped.category_id || mapped.category;
+      const parentErr = mapped.parent_sub_category_id || mapped.sub_category_id || mapped.subCategory;
+      if (grandErr && !mapped.grandParentId) mapped.grandParentId = grandErr;
+      if (parentErr && !mapped.parentId) mapped.parentId = parentErr;
+      setErrors(prev => ({ ...prev, ...mapped }));
+    }
+  }, [serverErrors]);
 
   // View mode: fetch fresh detail from API
   useEffect(() => {
@@ -554,6 +601,14 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, onSave, on
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      e.target.value = "";
+      setErrors(prev => ({ ...prev, image: check.error }));
+      onInvalidImage?.(check.error);
+      return;
+    }
+    setErrors(prev => ({ ...prev, image: "" }));
     setForm(prev => ({ ...prev, image: file, imagePreview: URL.createObjectURL(file) }));
   };
 
@@ -598,7 +653,8 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, onSave, on
                 imagePreview={form.imagePreview}
                 isView={isView}
                 onFileChange={handleImageChange}
-                onRemove={() => setForm(prev => ({ ...prev, image: null, imagePreview: "" }))}
+                onRemove={() => { setForm(prev => ({ ...prev, image: null, imagePreview: "" })); setErrors(prev => ({ ...prev, image: "" })); }}
+                error={errors.image}
                 className="h-full flex flex-col"
                 heightClass="h-full min-h-[220px]"
               />
@@ -803,16 +859,70 @@ export default function CategoriesSection() {
   const [subCategories, setSubCategories] = useState([]);
   const [subSubCategories, setSubSubCategories] = useState([]);
 
+  // Full lists for dropdown selections
+  const [allCategories, setAllCategories] = useState([]);
+  const [allSubCategories, setAllSubCategories] = useState([]);
+
+  // Pagination states for each category level
+  const [categoryPage, setCategoryPage] = useState(1);
+  const [categoryTotalPages, setCategoryTotalPages] = useState(1);
+  const [categoryTotalRecords, setCategoryTotalRecords] = useState(0);
+
+  const [subPage, setSubPage] = useState(1);
+  const [subTotalPages, setSubTotalPages] = useState(1);
+  const [subTotalRecords, setSubTotalRecords] = useState(0);
+
+  const [subSubPage, setSubSubPage] = useState(1);
+  const [subSubTotalPages, setSubSubTotalPages] = useState(1);
+  const [subSubTotalRecords, setSubSubTotalRecords] = useState(0);
+
+  const PAGE_LIMIT = 10;
+
   const [search, setSearch] = useState("");
   const [parentCategoryFilter, setParentCategoryFilter] = useState("ALL");
   const [subCategoryFilter, setSubCategoryFilter] = useState("ALL");
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [modal, setModal] = useState(null); // { type: 'main'|'sub'|'subSub', mode: 'create'|'edit'|'view', item? }
+  const [modalErrors, setModalErrors] = useState({});
   const [pendingDelete, setPendingDelete] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
+  const [toast, setToast] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Fetch full category lists for dropdowns
+  useEffect(() => {
+    const fetchDropdownData = async () => {
+      try {
+        const [catAll, subAll] = await Promise.all([
+          axios.post(`${API_BASE}/view`),
+          axios.post(`${SUB_CAT_API_BASE}/view`),
+        ]);
+        const catList = (catAll.data._data ?? catAll.data.data ?? []).map(c => ({ id: c._id ?? "", name: c.name ?? "" }));
+        const subList = (subAll.data._data ?? subAll.data.data ?? []).map(s => ({
+          id: s._id ?? "",
+          name: s.name ?? "",
+          parentId: String(
+            (typeof s.parent_category_id === "object" ? s.parent_category_id?._id : s.parent_category_id) ||
+            (typeof s.parentId === "object" ? s.parentId?._id : s.parentId) ||
+            (typeof s.category === "object" ? s.category?._id : s.category) ||
+            ""
+          ),
+        }));
+        setAllCategories(catList);
+        setAllSubCategories(subList);
+      } catch (e) {
+        console.error("[CategoriesSection] Dropdown lists fetch failed:", e.message);
+      }
+    };
+    fetchDropdownData();
+  }, [refreshTrigger]);
 
   // ── Fetch Categories, Sub Categories & Sub Sub Categories from API (POST /view) ───
   useEffect(() => {
@@ -822,9 +932,10 @@ export default function CategoriesSection() {
         setApiError(null);
 
         // Fetch Main Categories
-        const catRes = await axios.post(`${API_BASE}/view`);
+        const catRes = await axios.post(`${API_BASE}/view`, { page: categoryPage, limit: PAGE_LIMIT });
         const catBaseUrl = catRes.data._baseUrl ?? "";
-        const cats = (catRes.data._data ?? []).map((c) => ({
+        const rawCat = catRes.data._data ?? catRes.data.data ?? [];
+        const cats = (Array.isArray(rawCat) ? rawCat : []).map((c) => ({
           id: c._id ?? "",
           name: c.name ?? "",
           description: c.description ?? "",
@@ -835,12 +946,18 @@ export default function CategoriesSection() {
           order: c.order ?? 0,
         }));
         setCategories(cats);
+        const catPag = catRes.data._paginate;
+        if (catPag) {
+          setCategoryTotalPages(catPag.total_page ?? 1);
+          setCategoryTotalRecords(catPag.total_records ?? cats.length);
+        }
 
         // Fetch Sub Categories
         try {
-          const subRes = await axios.post(`${SUB_CAT_API_BASE}/view`);
+          const subRes = await axios.post(`${SUB_CAT_API_BASE}/view`, { page: subPage, limit: PAGE_LIMIT });
           const subBaseUrl = subRes.data._baseUrl ?? "";
-          const subCats = (subRes.data._data ?? []).map((sc) => {
+          const rawSub = subRes.data._data ?? subRes.data.data ?? [];
+          const subCats = (Array.isArray(rawSub) ? rawSub : []).map((sc) => {
             const pId = String(
               (typeof sc.parent_category_id === "object" ? sc.parent_category_id?._id : sc.parent_category_id) ||
               (typeof sc.parentId === "object" ? sc.parentId?._id : sc.parentId) ||
@@ -868,15 +985,21 @@ export default function CategoriesSection() {
             };
           });
           setSubCategories(subCats);
+          const subPag = subRes.data._paginate;
+          if (subPag) {
+            setSubTotalPages(subPag.total_page ?? 1);
+            setSubTotalRecords(subPag.total_records ?? subCats.length);
+          }
         } catch (subErr) {
           console.error("[CategoriesSection] SubCategories fetch failed:", subErr.message);
         }
 
         // Fetch Sub-Sub Categories
         try {
-          const subSubRes = await axios.post(`${SUB_SUB_CAT_API_BASE}/view`);
+          const subSubRes = await axios.post(`${SUB_SUB_CAT_API_BASE}/view`, { page: subSubPage, limit: PAGE_LIMIT });
           const subSubBaseUrl = subSubRes.data._baseUrl ?? "";
-          const subSubCats = (subSubRes.data._data ?? []).map((ssc) => {
+          const rawSubSub = subSubRes.data._data ?? subSubRes.data.data ?? [];
+          const subSubCats = (Array.isArray(rawSubSub) ? rawSubSub : []).map((ssc) => {
             const gId = String(
               (typeof ssc.parent_category_id === "object" ? ssc.parent_category_id?._id : ssc.parent_category_id) ||
               (typeof ssc.category_id === "object" ? ssc.category_id?._id : ssc.category_id) ||
@@ -921,25 +1044,31 @@ export default function CategoriesSection() {
             };
           });
           setSubSubCategories(subSubCats);
+          const subSubPag = subSubRes.data._paginate;
+          if (subSubPag) {
+            setSubSubTotalPages(subSubPag.total_page ?? 1);
+            setSubSubTotalRecords(subSubPag.total_records ?? subSubCats.length);
+          }
         } catch (subSubErr) {
           console.error("[CategoriesSection] SubSubCategories fetch failed:", subSubErr.message);
         }
       } catch (error) {
-        console.error("[CategoriesSection] Categories fetch failed:", error.message);
-        setApiError(error.message);
+        const msg = getApiError(error);
+        console.error("[CategoriesSection] Categories fetch failed:", msg);
+        setApiError(msg);
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, categoryPage, subPage, subSubPage]);
 
   // Tab count indicators
   const tabs = [
-    { key: "categories", label: "Categories", icon: faFolder, count: categories.length },
-    { key: "subCategories", label: "Sub Categories", icon: faFolderOpen, count: subCategories.length },
-    { key: "subSubCategories", label: "Sub Sub Categories", icon: faSitemap, count: subSubCategories.length },
+    { key: "categories", label: "Categories", icon: faFolder, count: categoryTotalRecords || categories.length },
+    { key: "subCategories", label: "Sub Categories", icon: faFolderOpen, count: subTotalRecords || subCategories.length },
+    { key: "subSubCategories", label: "Sub Sub Categories", icon: faSitemap, count: subSubTotalRecords || subSubCategories.length },
   ];
 
   // Reset search, filter, and selection on tab change
@@ -949,6 +1078,9 @@ export default function CategoriesSection() {
     setParentCategoryFilter("ALL");
     setSubCategoryFilter("ALL");
     setSelectedIds(new Set());
+    setCategoryPage(1);
+    setSubPage(1);
+    setSubSubPage(1);
   };
 
   const handleParentCategoryFilterChange = (val) => {
@@ -956,14 +1088,16 @@ export default function CategoriesSection() {
     setSubCategoryFilter("ALL");
   };
 
-  // ── Helper Lookup Maps ───
-  const categoryMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
-  const subCategoryMap = Object.fromEntries(subCategories.map(sc => [sc.id, sc.name]));
+  // ── Helper Lookup Maps (use full list when available) ───
+  const activeAllCats = allCategories.length > 0 ? allCategories : categories;
+  const activeAllSubs = allSubCategories.length > 0 ? allSubCategories : subCategories;
+  const categoryMap = Object.fromEntries(activeAllCats.map(c => [c.id, c.name]));
+  const subCategoryMap = Object.fromEntries(activeAllSubs.map(sc => [sc.id, sc.name]));
 
-  // Available sub-categories for toolbar filter in Sub-Sub-Categories tab (cascading with selected Parent Category)
+  // Available sub-categories for toolbar filter in Sub-Sub-Categories tab
   const toolbarAvailableSubCategories = parentCategoryFilter === "ALL"
-    ? subCategories
-    : subCategories.filter(sc => String(sc.parentId) === String(parentCategoryFilter));
+    ? activeAllSubs
+    : activeAllSubs.filter(sc => String(sc.parentId) === String(parentCategoryFilter));
 
   // ── Filtered items per active tab (safe against null/undefined, trimmed search + parent category filter) ───
   const query = search.trim().toLowerCase();
@@ -1052,60 +1186,47 @@ export default function CategoriesSection() {
 
   // ── Toggle Status (Single / Bulk) ───
   const handleBulkChangeStatus = async () => {
-    if (activeTab === "categories") {
-      try {
-        await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
-        setSelectedIds(new Set());
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Status update failed: ${error.response?.data?._message || error.message}`);
+    const endpoint = activeTab === "categories"
+      ? API_BASE
+      : activeTab === "subCategories"
+      ? SUB_CAT_API_BASE
+      : SUB_SUB_CAT_API_BASE;
+    try {
+      const res = await axios.put(`${endpoint}/changeStatus`, { ids: Array.from(selectedIds) });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
       }
-    } else if (activeTab === "subCategories") {
-      try {
-        await axios.put(`${SUB_CAT_API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
-        setSelectedIds(new Set());
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Status update failed: ${error.response?.data?._message || error.message}`);
-      }
-    } else if (activeTab === "subSubCategories") {
-      try {
-        await axios.put(`${SUB_SUB_CAT_API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
-        setSelectedIds(new Set());
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Status update failed: ${error.response?.data?._message || error.message}`);
-      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setSelectedIds(new Set());
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      showToast(getApiError(error), "error");
     }
   };
 
   const handleRowChangeStatus = async (item) => {
-    if (activeTab === "categories") {
-      try {
-        await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Status toggle failed: ${error.response?.data?._message || error.message}`);
+    const endpoint = activeTab === "categories"
+      ? API_BASE
+      : activeTab === "subCategories"
+      ? SUB_CAT_API_BASE
+      : SUB_SUB_CAT_API_BASE;
+    try {
+      const res = await axios.put(`${endpoint}/changeStatus`, { ids: [item.id] });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
       }
-    } else if (activeTab === "subCategories") {
-      try {
-        await axios.put(`${SUB_CAT_API_BASE}/changeStatus`, { ids: [item.id] });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Status toggle failed: ${error.response?.data?._message || error.message}`);
-      }
-    } else if (activeTab === "subSubCategories") {
-      try {
-        await axios.put(`${SUB_SUB_CAT_API_BASE}/changeStatus`, { ids: [item.id] });
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Status toggle failed: ${error.response?.data?._message || error.message}`);
-      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      showToast(getApiError(error), "error");
     }
   };
 
   // ── Save Handlers ───
   const handleSaveMainCategory = async (form) => {
+    setModalErrors({});
     const fd = new FormData();
     fd.append("name", form.name);
     fd.append("description", form.description || "");
@@ -1114,23 +1235,28 @@ export default function CategoriesSection() {
     if (form.image) fd.append("image", form.image);
 
     try {
-      if (modal.mode === "create") {
-        await axios.post(`${API_BASE}/create`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      } else if (modal.mode === "edit") {
-        await axios.put(`${API_BASE}/update/${form.id}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
+      const res = modal.mode === "create"
+        ? await axios.post(`${API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } })
+        : await axios.put(`${API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
       }
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Category created successfully" : "Category updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
       setModal(null);
     } catch (error) {
-      alert(`Failed to save category: ${error.response?.data?._message || error.message}`);
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(error), "error");
     }
   };
 
   const handleSaveSubCategory = async (form) => {
+    setModalErrors({});
     const fd = new FormData();
     fd.append("name", form.name);
     fd.append("parent_category_id", form.parentId);
@@ -1143,23 +1269,28 @@ export default function CategoriesSection() {
     if (form.image) fd.append("image", form.image);
 
     try {
-      if (modal.mode === "create") {
-        await axios.post(`${SUB_CAT_API_BASE}/create`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      } else if (modal.mode === "edit") {
-        await axios.put(`${SUB_CAT_API_BASE}/update/${form.id}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
+      const res = modal.mode === "create"
+        ? await axios.post(`${SUB_CAT_API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } })
+        : await axios.put(`${SUB_CAT_API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
       }
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Sub category created successfully" : "Sub category updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
       setModal(null);
     } catch (error) {
-      alert(`Failed to save sub category: ${error.response?.data?._message || error.message}`);
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(error), "error");
     }
   };
 
   const handleSaveSubSubCategory = async (form) => {
+    setModalErrors({});
     const fd = new FormData();
     fd.append("name", form.name);
     fd.append("parent_category_id", form.grandParentId);
@@ -1174,51 +1305,57 @@ export default function CategoriesSection() {
     if (form.image) fd.append("image", form.image);
 
     try {
-      if (modal.mode === "create") {
-        await axios.post(`${SUB_SUB_CAT_API_BASE}/create`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-      } else if (modal.mode === "edit") {
-        await axios.put(`${SUB_SUB_CAT_API_BASE}/update/${form.id}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
+      const res = modal.mode === "create"
+        ? await axios.post(`${SUB_SUB_CAT_API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } })
+        : await axios.put(`${SUB_SUB_CAT_API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
       }
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Sub-sub category created successfully" : "Sub-sub category updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
       setModal(null);
     } catch (error) {
-      alert(`Failed to save sub sub category: ${error.response?.data?._message || error.message}`);
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(error), "error");
     }
   };
 
   // ── Delete Confirm ───
   const confirmDelete = async () => {
     const deleteIds = pendingDelete.ids;
-    if (activeTab === "categories") {
-      try {
-        await axios.delete(`${API_BASE}/delete`, { data: { ids: deleteIds } });
-        setSelectedIds(new Set());
+    const isBulk = deleteIds.length > 1;
+    const endpoint = activeTab === "categories"
+      ? API_BASE
+      : activeTab === "subCategories"
+      ? SUB_CAT_API_BASE
+      : SUB_SUB_CAT_API_BASE;
+
+    try {
+      const res = await axios.delete(`${endpoint}/delete`, { data: { ids: deleteIds } });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
         setPendingDelete(null);
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Delete failed: ${error.response?.data?._message || error.message}`);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefreshTrigger(prev => prev + 1);
+        }
+        return;
       }
-    } else if (activeTab === "subCategories") {
-      try {
-        await axios.delete(`${SUB_CAT_API_BASE}/delete`, { data: { ids: deleteIds } });
+      showToast(getApiSuccess(res, "Deleted successfully"), "success");
+      setSelectedIds(new Set());
+      setPendingDelete(null);
+      setRefreshTrigger(prev => prev + 1);
+    } catch (error) {
+      showToast(getApiError(error), "error");
+      setPendingDelete(null);
+      if (isBulk) {
         setSelectedIds(new Set());
-        setPendingDelete(null);
         setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Delete failed: ${error.response?.data?._message || error.message}`);
-      }
-    } else if (activeTab === "subSubCategories") {
-      try {
-        await axios.delete(`${SUB_SUB_CAT_API_BASE}/delete`, { data: { ids: deleteIds } });
-        setSelectedIds(new Set());
-        setPendingDelete(null);
-        setRefreshTrigger(prev => prev + 1);
-      } catch (error) {
-        alert(`Delete failed: ${error.response?.data?._message || error.message}`);
       }
     }
   };
@@ -1277,7 +1414,12 @@ export default function CategoriesSection() {
             <Input
               placeholder={`Search in ${activeTab === "categories" ? "categories" : activeTab === "subCategories" ? "sub-categories" : "sub-sub-categories"}…`}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCategoryPage(1);
+                setSubPage(1);
+                setSubSubPage(1);
+              }}
               className="pl-8 h-8 text-xs bg-white"
             />
           </div>
@@ -1297,7 +1439,7 @@ export default function CategoriesSection() {
                   <SelectItem value="ALL" className="text-xs font-semibold text-gray-700">
                     📁 All Parent Categories
                   </SelectItem>
-                  {categories.map((cat) => (
+                  {activeAllCats.map((cat) => (
                     <SelectItem key={cat.id} value={cat.id} className="text-xs">
                       📁 {cat.name}
                     </SelectItem>
@@ -1324,7 +1466,7 @@ export default function CategoriesSection() {
                     <SelectItem value="ALL" className="text-xs font-semibold text-gray-700">
                       📁 All Parent Categories
                     </SelectItem>
-                    {categories.map((cat) => (
+                    {activeAllCats.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id} className="text-xs">
                         📁 {cat.name}
                       </SelectItem>
@@ -1581,13 +1723,44 @@ export default function CategoriesSection() {
         </table>
       </div>
 
+      {/* Pagination */}
+      {activeTab === "categories" && (
+        <CatalogPagination
+          page={categoryPage}
+          totalPages={categoryTotalPages}
+          totalRecords={categoryTotalRecords}
+          limit={PAGE_LIMIT}
+          onPageChange={setCategoryPage}
+        />
+      )}
+      {activeTab === "subCategories" && (
+        <CatalogPagination
+          page={subPage}
+          totalPages={subTotalPages}
+          totalRecords={subTotalRecords}
+          limit={PAGE_LIMIT}
+          onPageChange={setSubPage}
+        />
+      )}
+      {activeTab === "subSubCategories" && (
+        <CatalogPagination
+          page={subSubPage}
+          totalPages={subSubTotalPages}
+          totalRecords={subSubTotalRecords}
+          limit={PAGE_LIMIT}
+          onPageChange={setSubSubPage}
+        />
+      )}
+
       {/* ── Modals for Main, Sub, and Sub Sub Categories ─── */}
       {modal?.type === "main" && (
         <MainCategoryModal
           mode={modal.mode}
           item={modal.item}
+          serverErrors={modalErrors}
+          onInvalidImage={(msg) => showToast(msg, "error")}
           onSave={handleSaveMainCategory}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
         />
       )}
 
@@ -1595,9 +1768,11 @@ export default function CategoriesSection() {
         <SubCategoryModal
           mode={modal.mode}
           item={modal.item}
-          categories={categories}
+          categories={activeAllCats}
+          serverErrors={modalErrors}
+          onInvalidImage={(msg) => showToast(msg, "error")}
           onSave={handleSaveSubCategory}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
         />
       )}
 
@@ -1605,10 +1780,12 @@ export default function CategoriesSection() {
         <SubSubCategoryModal
           mode={modal.mode}
           item={modal.item}
-          categories={categories}
-          subCategories={subCategories}
+          categories={activeAllCats}
+          subCategories={activeAllSubs}
+          serverErrors={modalErrors}
+          onInvalidImage={(msg) => showToast(msg, "error")}
           onSave={handleSaveSubSubCategory}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
         />
       )}
 
@@ -1620,6 +1797,8 @@ export default function CategoriesSection() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
+
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

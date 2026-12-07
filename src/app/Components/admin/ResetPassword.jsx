@@ -3,6 +3,7 @@
 import { useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import axios from 'axios'
+import { getApiError, getFieldErrors, isApiSuccess } from '@/lib/apiError'
 
 const AUTH_BASE =
   process.env.NEXT_PUBLIC_AUTH_API_BASE || 'http://localhost:8000/api/admin/auth'
@@ -134,12 +135,14 @@ function ResetPasswordInner() {
     if (apiError)   setApiError('')
   }
 
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\S{8,}$/
+
   const validate = () => {
     const next = {}
     if (!form.newPassword.trim())
       next.newPassword = 'New password is required'
-    else if (form.newPassword.length < 6)
-      next.newPassword = 'Minimum 6 characters'
+    else if (!STRONG_PASSWORD_REGEX.test(form.newPassword))
+      next.newPassword = 'New password must be 8+ characters and include uppercase, lowercase, number and special character'
     if (!form.confirmPassword.trim())
       next.confirmPassword = 'Please confirm your password'
     else if (form.newPassword !== form.confirmPassword)
@@ -154,19 +157,23 @@ function ResetPasswordInner() {
     setLoading(true)
     setApiError('')
     try {
-      await axios.post(`${AUTH_BASE}/reset-password`, {
+      const res = await axios.post(`${AUTH_BASE}/reset-password`, {
         token,
         newPassword:     form.newPassword,
         confirmPassword: form.confirmPassword,
       })
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res)
+        if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+        else setApiError(getApiError(res))
+        return
+      }
       setSuccess(true)
       setTimeout(() => router.replace('/auth'), 2500)
     } catch (err) {
-      setApiError(
-        err.response?.data?._message ||
-        err.response?.data?.message  ||
-        'Failed to reset password. The link may have expired.'
-      )
+      const fieldErrs = getFieldErrors(err)
+      if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+      else setApiError(getApiError(err))
     } finally {
       setLoading(false)
     }

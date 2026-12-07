@@ -11,6 +11,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/adminApi";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess } from "@/lib/apiError";
 
 // ── API Base ───────────────────────────────────────────────────────────────────
 const FAQ_API = process.env.NEXT_PUBLIC_FAQ_API_BASE || "http://localhost:8000/api/admin/faq";
@@ -237,7 +239,7 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd }) {
 }
 
 // ── Form fields ───────────────────────────────────────────────────────────────
-function Field({ label, value, onChange, placeholder, type = "text", required = false }) {
+function Field({ label, value, onChange, placeholder, type = "text", required = false, error }) {
   return (
     <div>
       <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}{required && " *"}</label>
@@ -246,13 +248,14 @@ function Field({ label, value, onChange, placeholder, type = "text", required = 
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(type === "number" ? (e.target.value === "" ? 0 : Number(e.target.value)) : e.target.value)}
-        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition"
+        className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 transition ${error ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}
       />
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
 
-function TextAreaField({ label, value, onChange, placeholder, required = false }) {
+function TextAreaField({ label, value, onChange, placeholder, required = false, error }) {
   return (
     <div>
       <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}{required && " *"}</label>
@@ -261,8 +264,9 @@ function TextAreaField({ label, value, onChange, placeholder, required = false }
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition resize-y"
+        className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 transition resize-y ${error ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}
       />
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
@@ -288,6 +292,7 @@ export default function FaqsPage() {
 
   // Modal (Create / Edit)
   const [modal, setModal]               = useState(null);
+  const [modalErrors, setModalErrors]   = useState({});
   const [saving, setSaving]             = useState(false);
 
   // Delete
@@ -352,7 +357,7 @@ export default function FaqsPage() {
         return Array.from(set).sort();
       });
     } catch (err) {
-      setApiError(err.response?.data?._error || err.response?.data?._message || err.response?.data?.message || err.message);
+      setApiError(getApiError(err));
     } finally {
       setLoading(false);
     }
@@ -388,6 +393,7 @@ export default function FaqsPage() {
 
   // Add / Edit Modal Handlers
   const openAdd = () => {
+    setModalErrors({});
     setModal({
       mode: "add",
       data: {
@@ -401,6 +407,7 @@ export default function FaqsPage() {
   };
 
   const openEdit = async (row) => {
+    setModalErrors({});
     try {
       const res = await axios.post(`${FAQ_API}/details/${row._id}`, {}, { headers: authHeaders() });
       const d = res.data?._data ?? res.data?.data ?? row;
@@ -424,15 +431,23 @@ export default function FaqsPage() {
     }
   };
 
-  const setF = (k, v) => setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+  const setF = (k, v) => {
+    setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+    if (modalErrors[k]) setModalErrors((prev) => ({ ...prev, [k]: "" }));
+  };
 
   const save = async () => {
     const d = modal.data;
-    if (!d.question.trim() || !d.answer.trim() || !d.category.trim()) {
-      alert("Please fill in question, answer, and category.");
+    const nextErrs = {};
+    if (!d.question.trim()) nextErrs.question = "Question is required";
+    if (!d.answer.trim()) nextErrs.answer = "Answer is required";
+    if (!d.category.trim()) nextErrs.category = "Category is required";
+    if (Object.keys(nextErrs).length) {
+      setModalErrors(nextErrs);
       return;
     }
 
+    setModalErrors({});
     setSaving(true);
     try {
       const payload = {
@@ -443,17 +458,27 @@ export default function FaqsPage() {
         status: d.status === "Active",
       };
 
-      if (modal.mode === "add") {
-        const res = await axios.post(`${FAQ_API}/create`, payload, { headers: authHeaders() });
-        setActionFeedback({ type: "success", message: res.data?._message || "FAQ created successfully" });
-      } else {
-        const res = await axios.put(`${FAQ_API}/update/${d._id}`, payload, { headers: authHeaders() });
-        setActionFeedback({ type: "success", message: res.data?._message || "FAQ updated successfully" });
+      const res = modal.mode === "add"
+        ? await axios.post(`${FAQ_API}/create`, payload, { headers: authHeaders() })
+        : await axios.put(`${FAQ_API}/update/${d._id}`, payload, { headers: authHeaders() });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else setActionFeedback({ type: "error", message: getApiError(res) });
+        return;
       }
+
+      setActionFeedback({
+        type: "success",
+        message: getApiSuccess(res, modal.mode === "add" ? "FAQ created successfully" : "FAQ updated successfully"),
+      });
       setModal(null);
       setRefresh((n) => n + 1);
     } catch (err) {
-      alert(`Save failed: ${err.response?.data?._error || err.response?.data?._message || err.message}`);
+      const fieldErrs = getFieldErrors(err);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else setActionFeedback({ type: "error", message: getApiError(err) });
     } finally {
       setSaving(false);
     }
@@ -463,10 +488,14 @@ export default function FaqsPage() {
   const toggleStatus = async (row) => {
     try {
       const res = await axios.put(`${FAQ_API}/changeStatus`, { ids: [row._id] }, { headers: authHeaders() });
-      setActionFeedback({ type: "success", message: res.data?._message || "Status changed" });
+      if (!isApiSuccess(res)) {
+        setActionFeedback({ type: "error", message: getApiError(res) });
+        return;
+      }
+      setActionFeedback({ type: "success", message: getApiSuccess(res, "Status changed") });
       setRefresh((n) => n + 1);
     } catch (err) {
-      alert(`Status toggle failed: ${err.response?.data?._error || err.response?.data?._message || err.message}`);
+      setActionFeedback({ type: "error", message: getApiError(err) });
     }
   };
 
@@ -475,25 +504,39 @@ export default function FaqsPage() {
     try {
       const ids = Array.from(selectedIds);
       const res = await axios.put(`${FAQ_API}/changeStatus`, { ids }, { headers: authHeaders() });
-      setActionFeedback({ type: "success", message: res.data?._message || `Updated status for ${ids.length} FAQ(s)` });
+      if (!isApiSuccess(res)) {
+        setActionFeedback({ type: "error", message: getApiError(res) });
+        return;
+      }
+      setActionFeedback({ type: "success", message: getApiSuccess(res, `Updated status for ${ids.length} FAQ(s)`) });
       setSelectedIds(new Set());
       setRefresh((n) => n + 1);
     } catch (err) {
-      alert(`Bulk status change failed: ${err.response?.data?._error || err.response?.data?._message || err.message}`);
+      setActionFeedback({ type: "error", message: getApiError(err) });
     }
   };
 
   // Delete (Single aur Bulk dono me ids Array format me)
   const confirmDel = async () => {
     setDeleting(true);
+    const isBulk = Boolean(delTarget.bulk);
     try {
-      const ids = delTarget.bulk ? Array.from(selectedIds) : [delTarget._id];
+      const ids = isBulk ? Array.from(selectedIds) : [delTarget._id];
       const res = await axios.delete(`${FAQ_API}/delete`, {
         data: { ids },
         headers: authHeaders(),
       });
-      setActionFeedback({ type: "success", message: res.data?._message || (delTarget.bulk ? `Deleted ${ids.length} FAQ(s)` : "FAQ deleted") });
-      if (delTarget.bulk) setSelectedIds(new Set());
+      if (!isApiSuccess(res)) {
+        setActionFeedback({ type: "error", message: getApiError(res) });
+        setDelTarget(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefresh((n) => n + 1);
+        }
+        return;
+      }
+      setActionFeedback({ type: "success", message: getApiSuccess(res, isBulk ? `Deleted ${ids.length} FAQ(s)` : "FAQ deleted") });
+      if (isBulk) setSelectedIds(new Set());
       setDelTarget(null);
       if (items.length === 1 && page > 1) {
         setPage((p) => p - 1);
@@ -501,7 +544,12 @@ export default function FaqsPage() {
         setRefresh((n) => n + 1);
       }
     } catch (err) {
-      alert(`Delete failed: ${err.response?.data?._error || err.response?.data?._message || err.message}`);
+      setActionFeedback({ type: "error", message: getApiError(err) });
+      setDelTarget(null);
+      if (isBulk) {
+        setSelectedIds(new Set());
+        setRefresh((n) => n + 1);
+      }
     } finally {
       setDeleting(false);
     }
@@ -517,11 +565,18 @@ export default function FaqsPage() {
 
   return (
     <div className="space-y-5">
-      {/* ── Success/Feedback banner ── */}
+      {/* ── Success/Error Feedback banner ── */}
       {actionFeedback && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all">
+        <div className={`px-4 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all border ${
+          actionFeedback.type === "error"
+            ? "bg-red-50 border-red-200 text-red-700"
+            : "bg-emerald-50 border-emerald-200 text-emerald-700"
+        }`}>
           <span>{actionFeedback.message}</span>
-          <button onClick={() => setActionFeedback(null)} className="text-emerald-500 hover:text-emerald-700">
+          <button
+            onClick={() => setActionFeedback(null)}
+            className={actionFeedback.type === "error" ? "text-red-500 hover:text-red-700" : "text-emerald-500 hover:text-emerald-700"}
+          >
             <FontAwesomeIcon icon={faXmark} />
           </button>
         </div>
@@ -773,7 +828,7 @@ export default function FaqsPage() {
       {modal && (
         <Modal
           title={modal.mode === "add" ? "Add FAQ" : "Edit FAQ"}
-          onClose={() => setModal(null)}
+          onClose={() => { setModal(null); setModalErrors({}); }}
           onSave={save}
           saveLabel={modal.mode === "add" ? "Create FAQ" : "Save Changes"}
           saving={saving}
@@ -784,6 +839,7 @@ export default function FaqsPage() {
             placeholder="e.g. How do I track my order?"
             value={modal.data.question}
             onChange={(v) => setF("question", v)}
+            error={modalErrors.question}
           />
           <TextAreaField
             label="Answer"
@@ -791,6 +847,7 @@ export default function FaqsPage() {
             placeholder="Provide the complete response to this question…"
             value={modal.data.answer}
             onChange={(v) => setF("answer", v)}
+            error={modalErrors.answer}
           />
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
@@ -798,7 +855,7 @@ export default function FaqsPage() {
               <select
                 value={modal.data.category}
                 onChange={(e) => setF("category", e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${modalErrors.category ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}
               >
                 {!FAQ_CATEGORIES.includes(modal.data.category) && modal.data.category && (
                   <option value={modal.data.category}>{modal.data.category}</option>
@@ -807,6 +864,7 @@ export default function FaqsPage() {
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
+              {modalErrors.category && <p className="text-[11px] text-red-500 mt-1">{modalErrors.category}</p>}
             </div>
             <div>
               <Field
@@ -815,6 +873,7 @@ export default function FaqsPage() {
                 placeholder="0"
                 value={modal.data.order}
                 onChange={(v) => setF("order", v)}
+                error={modalErrors.order}
               />
             </div>
           </div>
@@ -841,6 +900,7 @@ export default function FaqsPage() {
           deleting={deleting}
         />
       )}
+      <AdminToast toast={actionFeedback} onClose={() => setActionFeedback(null)} />
     </div>
   );
 }

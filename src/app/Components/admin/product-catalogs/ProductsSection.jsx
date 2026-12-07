@@ -29,6 +29,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CatalogDeleteConfirm from "./shared/CatalogDeleteConfirm";
+import CatalogPagination from "./shared/CatalogPagination";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile, IMAGE_VALIDATION_ERROR } from "@/lib/apiError";
 
 // ─── API Base ─────────────────────────────────────────────────────────────────
 const API_BASE = process.env.NEXT_PUBLIC_PRODUCT_API_BASE || "http://localhost:8000/api/admin/products";
@@ -37,7 +40,7 @@ const API_BASE = process.env.NEXT_PUBLIC_PRODUCT_API_BASE || "http://localhost:8
 const TABS = [
   { id: "basic", label: "Basic Info", icon: faTag },
   { id: "categories", label: "Categories", icon: faLayerGroup },
-  { id: "pricing", label: "Pricing", icon: faDollarSign },
+  { id: "pricing", label: "Pricing & Stock", icon: faDollarSign },
   { id: "descriptions", label: "Descriptions", icon: faAlignLeft },
   { id: "settings", label: "Settings", icon: faSlidersH },
 ];
@@ -48,12 +51,12 @@ const emptyForm = {
   sub_category_id: "", sub_category_name: "",
   sub_sub_category_id: "", sub_sub_category_name: "",
   brand_id: "", brand_name: "",
-  colour_id: "", colour_name: "",
+  colour_ids: [],
   material_id: "", material_name: "",
   actual_price: "", sale_price: "", code: "", dimension: "",
   estimated_delivery_days: "", short_description: "", long_description: "",
-  description: "", slug: "",
-  is_featured: false, is_new_arrivals: false, _is_on_sale: false, is_best_selling: false,
+  description: "", slug: "", sku: "", stock: 0, sizes: [],
+  is_featured: false, is_new_arrivals: false, is_on_sale: false, is_best_selling: false,
   status: "Active", order: 0,
 };
 
@@ -99,7 +102,7 @@ function Toggle({ checked, onChange, disabled }) {
 }
 
 // ─── Main Image Uploader ──────────────────────────────────────────────────────
-function MainImageUploader({ label, preview, isView, onChange, onRemove, heightClass = "h-40 min-h-[150px] max-h-[170px]" }) {
+function MainImageUploader({ label, preview, isView, error, onChange, onRemove, heightClass = "h-40 min-h-[150px] max-h-[170px]" }) {
   const ref = useRef(null);
   return (
     <div className="flex flex-col">
@@ -139,6 +142,7 @@ function MainImageUploader({ label, preview, isView, onChange, onRemove, heightC
         )}
       </div>
       {!isView && <input ref={ref} type="file" accept="image/*" className="hidden" onChange={onChange} />}
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
@@ -192,7 +196,7 @@ function SortableImage({ id, src, index, isView, onRemove }) {
 }
 
 // ─── Multi Image Uploader (Drag-to-Reorder) ───────────────────────────────────
-function MultiImageUploader({ previews, isView, onChange, onRemove, onReorder }) {
+function MultiImageUploader({ previews, isView, error, onChange, onRemove, onReorder }) {
   const ref = useRef(null);
   // Stable IDs for dnd-kit — index-based but stable during a session
   const [ids, setIds] = useState(() => previews.map((_, i) => `img-${i}-${Date.now()}${i}`));
@@ -267,21 +271,49 @@ function MultiImageUploader({ previews, isView, onChange, onRemove, onReorder })
         </SortableContext>
       </DndContext>
       {!isView && <input ref={ref} type="file" accept="image/*" multiple className="hidden" onChange={handleChange} />}
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
 
 // ─── Product Modal ────────────────────────────────────────────────────────────
-function ProductModal({ mode, item, onSave, onClose }) {
+function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClose }) {
   const isView = mode === "view";
   const [activeTab, setActiveTab] = useState("basic");
-  const [form, setForm] = useState(item ? { ...emptyForm, ...item } : { ...emptyForm });
+  const [form, setForm] = useState(() => {
+    if (!item) return { ...emptyForm };
+    return {
+      ...emptyForm,
+      ...item,
+      colour_ids: Array.isArray(item.colour_ids)
+        ? item.colour_ids.map(c => (typeof c === "object" ? String(c.id ?? c._id ?? "") : String(c)))
+        : [],
+      stock: item.stock !== undefined && item.stock !== null ? Number(item.stock) : 0,
+      sku: item.sku ?? "",
+      sizes: Array.isArray(item.sizes) ? item.sizes : [],
+    };
+  });
   const [errors, setErrors] = useState({});
   // For edit mode: initialize directly from item.imagePreviews (no useEffect delay)
   const [imagePreviews, setImagePreviews] = useState(
     () => (mode === "edit" && Array.isArray(item?.imagePreviews)) ? item.imagePreviews : []
   );
   const [viewLoading, setViewLoading] = useState(false);
+
+  useEffect(() => {
+    if (serverErrors && Object.keys(serverErrors).length > 0) {
+      setErrors(prev => ({ ...prev, ...serverErrors }));
+      if (serverErrors.name || serverErrors.code || serverErrors.brand_id || serverErrors.material_id || serverErrors.colour_ids) {
+        setActiveTab("basic");
+      } else if (serverErrors.parent_category_id || serverErrors.sub_category_id || serverErrors.sub_sub_category_id) {
+        setActiveTab("categories");
+      } else if (serverErrors.actual_price || serverErrors.sale_price || serverErrors.stock || serverErrors.sku) {
+        setActiveTab("pricing");
+      } else if (serverErrors.short_description || serverErrors.description || serverErrors.long_description) {
+        setActiveTab("descriptions");
+      }
+    }
+  }, [serverErrors]);
 
   // Dropdown options fetched from API
   const [categories, setCategories] = useState([]);
@@ -339,64 +371,69 @@ function ProductModal({ mode, item, onSave, onClose }) {
     fetchDropdowns();
   }, []);
 
-  // View mode: fetch fresh details from API
+  // View/Edit mode: fetch fresh details from API
   useEffect(() => {
-    if (isView && item?.id) {
+    if ((isView || mode === "edit") && item?.id) {
       const fetchDetail = async () => {
         try {
-          setViewLoading(true);
+          if (isView) setViewLoading(true);
           const res = await axios.post(`${API_BASE}/details/${item.id}`);
           const d = res.data._data ?? res.data.data ?? res.data;
           const baseUrl = res.data._baseUrl ?? "";
-          setForm({
-            id: d._id ?? d.id ?? item.id,
-            name: d.name ?? "",
-            slug: d.slug ?? "",
-            code: d.code ?? "",
-            dimension: d.dimension ?? "",
-            estimated_delivery_days: d.estimated_delivery_days ?? "",
-            short_description: d.short_description ?? "",
-            description: d.description ?? "",
-            long_description: d.long_description ?? "",
-            actual_price: d.actual_price ?? "",
-            sale_price: d.sale_price ?? "",
-            order: d.order ?? 0,
-            // Extract IDs and populated names
-            parent_category_id: String(d.parent_category_id?._id ?? d.parent_category_id ?? ""),
-            parent_category_name: typeof d.parent_category_id === "object" ? (d.parent_category_id?.name ?? d.parent_category_id?.title ?? "") : (d.parent_category_name ?? item?.parent_category_name ?? ""),
-            sub_category_id: String(d.sub_category_id?._id ?? d.sub_category_id ?? ""),
-            sub_category_name: typeof d.sub_category_id === "object" ? (d.sub_category_id?.name ?? d.sub_category_id?.title ?? "") : (d.sub_category_name ?? item?.sub_category_name ?? ""),
-            sub_sub_category_id: String(d.sub_sub_category_id?._id ?? d.sub_sub_category_id ?? ""),
-            sub_sub_category_name: typeof d.sub_sub_category_id === "object" ? (d.sub_sub_category_id?.name ?? d.sub_sub_category_id?.title ?? "") : (d.sub_sub_category_name ?? item?.sub_sub_category_name ?? ""),
-            brand_id: String(d.brand_id?._id ?? d.brand_id ?? ""),
-            brand_name: typeof d.brand_id === "object" ? (d.brand_id?.name ?? d.brand_id?.title ?? "") : (d.brand_name ?? item?.brand_name ?? ""),
-            colour_id: String(d.colour_id?._id ?? d.colour_id ?? ""),
-            colour_name: typeof d.colour_id === "object" ? (d.colour_id?.name ?? "") : (d.colour_name ?? item?.colour_name ?? ""),
-            material_id: String(d.material_id?._id ?? d.material_id ?? ""),
-            material_name: typeof d.material_id === "object" ? (d.material_id?.name ?? d.material_id?.title ?? "") : (d.material_name ?? item?.material_name ?? ""),
-            is_featured: d.is_featured ?? false,
-            is_new_arrivals: d.is_new_arrivals ?? false,
-            _is_on_sale: d._is_on_sale ?? d.is_on_sale ?? false,
-            is_best_selling: d.is_best_selling ?? false,
-            status: d.status === true ? "Active" : d.status === false ? "Inactive" : (d.status ?? "Active"),
-            imagePreview: d.image ? baseUrl + d.image : "",
-            image: null,
-            images: [],
-          });
-          // Map extra images to preview URLs
-          if (Array.isArray(d.images) && d.images.length > 0) {
-            setImagePreviews(d.images.map(img => baseUrl + img));
+          if (d) {
+            setForm(prev => ({
+              ...prev,
+              id: d._id ?? d.id ?? item.id,
+              name: d.name ?? prev.name,
+              slug: d.slug ?? prev.slug,
+              code: d.code ?? prev.code,
+              dimension: d.dimension ?? prev.dimension,
+              estimated_delivery_days: d.estimated_delivery_days ?? prev.estimated_delivery_days,
+              short_description: d.short_description ?? prev.short_description,
+              description: d.description ?? prev.description,
+              long_description: d.long_description ?? prev.long_description,
+              actual_price: d.actual_price ?? prev.actual_price,
+              sale_price: d.sale_price ?? prev.sale_price,
+              order: d.order ?? prev.order,
+              sku: d.sku ?? d.product_sku ?? prev.sku ?? "",
+              stock: d.stock !== undefined && d.stock !== null ? Number(d.stock) : (d.quantity !== undefined && d.quantity !== null ? Number(d.quantity) : (prev.stock ?? 0)),
+              sizes: Array.isArray(d.sizes) ? d.sizes : prev.sizes,
+              parent_category_id: String(d.parent_category_id?._id ?? d.parent_category_id ?? prev.parent_category_id),
+              parent_category_name: typeof d.parent_category_id === "object" ? (d.parent_category_id?.name ?? d.parent_category_id?.title ?? "") : (d.parent_category_name ?? prev.parent_category_name),
+              sub_category_id: String(d.sub_category_id?._id ?? d.sub_category_id ?? prev.sub_category_id),
+              sub_category_name: typeof d.sub_category_id === "object" ? (d.sub_category_id?.name ?? d.sub_category_id?.title ?? "") : (d.sub_category_name ?? prev.sub_category_name),
+              sub_sub_category_id: String(d.sub_sub_category_id?._id ?? d.sub_sub_category_id ?? prev.sub_sub_category_id),
+              sub_sub_category_name: typeof d.sub_sub_category_id === "object" ? (d.sub_sub_category_id?.name ?? d.sub_sub_category_id?.title ?? "") : (d.sub_sub_category_name ?? prev.sub_sub_category_name),
+              brand_id: String(d.brand_id?._id ?? d.brand_id ?? prev.brand_id),
+              brand_name: typeof d.brand_id === "object" ? (d.brand_id?.name ?? d.brand_id?.title ?? "") : (d.brand_name ?? prev.brand_name),
+              colour_ids: (() => {
+                if (Array.isArray(d.colour_ids) && d.colour_ids.length > 0)
+                  return d.colour_ids.map(c => String(c._id ?? c.id ?? c));
+                if (d.colour_id)
+                  return [String(d.colour_id?._id ?? d.colour_id)];
+                return prev.colour_ids;
+              })(),
+              material_id: String(d.material_id?._id ?? d.material_id ?? prev.material_id),
+              material_name: typeof d.material_id === "object" ? (d.material_id?.name ?? d.material_id?.title ?? "") : (d.material_name ?? prev.material_name),
+              is_featured: d.is_featured ?? prev.is_featured,
+              is_new_arrivals: d.is_new_arrivals ?? prev.is_new_arrivals,
+              is_on_sale: d.is_on_sale ?? prev.is_on_sale,
+              is_best_selling: d.is_best_selling ?? prev.is_best_selling,
+              status: d.status === true ? "Active" : d.status === false ? "Inactive" : (d.status ?? prev.status),
+              imagePreview: d.image ? (baseUrl ? baseUrl + d.image : d.image) : prev.imagePreview,
+            }));
+            if (Array.isArray(d.images) && d.images.length > 0) {
+              setImagePreviews(d.images.map(img => baseUrl ? baseUrl + img : img));
+            }
           }
         } catch (err) {
           console.error("[ProductModal] Detail fetch failed:", err.message);
         } finally {
-          setViewLoading(false);
+          if (isView) setViewLoading(false);
         }
       };
       fetchDetail();
-    } else if ((mode === "edit") && item) {
-      // Edit mode: already initialized from item in useState, no re-set needed
-      // (just ensure sync if item changes)
+    } else if (mode === "edit" && item) {
       if (item.imagePreviews?.length) setImagePreviews(item.imagePreviews);
     }
   }, [isView, mode, item?.id]);
@@ -439,11 +476,33 @@ function ProductModal({ mode, item, onSave, onClose }) {
   const handleMainImage = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      e.target.value = "";
+      setErrors(prev => ({ ...prev, image: check.error }));
+      onInvalidImage?.(check.error);
+      return;
+    }
+    setErrors(prev => ({ ...prev, image: "" }));
     setForm(prev => ({ ...prev, image: file, imagePreview: URL.createObjectURL(file) }));
   };
 
   const handleAddExtras = (files) => {
-    const newPreviews = files.map(f => {
+    const validFiles = [];
+    let hasInvalid = false;
+    files.forEach(f => {
+      const check = validateImageFile(f);
+      if (check.valid) validFiles.push(f);
+      else hasInvalid = true;
+    });
+    if (hasInvalid) {
+      setErrors(prev => ({ ...prev, images: IMAGE_VALIDATION_ERROR }));
+      onInvalidImage?.(IMAGE_VALIDATION_ERROR);
+    } else {
+      setErrors(prev => ({ ...prev, images: "" }));
+    }
+    if (validFiles.length === 0) return;
+    const newPreviews = validFiles.map(f => {
       const url = URL.createObjectURL(f);
       fileMapRef.current.set(url, f);
       return url;
@@ -479,6 +538,8 @@ function ProductModal({ mode, item, onSave, onClose }) {
     if (!form.sub_category_id) e.sub_category_id = "Sub category is required";
     if (!form.sub_sub_category_id) e.sub_sub_category_id = "Sub-sub category is required";
     if (form.actual_price === "" || form.actual_price === undefined) e.actual_price = "Actual price is required";
+    if (!form.colour_ids || form.colour_ids.length === 0) e.colour_ids = "At least one colour is required";
+    if (form.stock === "" || form.stock === undefined || isNaN(Number(form.stock)) || Number(form.stock) < 0) e.stock = "Stock must be a number ≥ 0";
     return e;
   };
 
@@ -486,9 +547,9 @@ function ProductModal({ mode, item, onSave, onClose }) {
     const e = validate();
     if (Object.keys(e).length) {
       setErrors(e);
-      if (e.name) setActiveTab("basic");
+      if (e.name || e.colour_ids) setActiveTab("basic");
       else if (e.parent_category_id || e.sub_category_id || e.sub_sub_category_id) setActiveTab("categories");
-      else if (e.actual_price) setActiveTab("pricing");
+      else if (e.actual_price || e.stock) setActiveTab("pricing");
       return;
     }
     // Existing server URLs vs new Files in current reordered sequence
@@ -511,10 +572,32 @@ function ProductModal({ mode, item, onSave, onClose }) {
 
   // Tab error dot helper
   const tabHasError = (tabId) => {
-    if (tabId === "basic") return !!errors.name;
+    if (tabId === "basic") return !!(errors.name || errors.colour_ids);
     if (tabId === "categories") return !!(errors.parent_category_id || errors.sub_category_id || errors.sub_sub_category_id);
-    if (tabId === "pricing") return !!errors.actual_price;
+    if (tabId === "pricing") return !!(errors.actual_price || errors.stock);
     return false;
+  };
+
+  // ── Sizes tag-input helpers ───────────────────────────────────────────────────
+  const [sizeInput, setSizeInput] = useState("");
+  const handleSizeKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const val = sizeInput.trim();
+      if (val && !form.sizes.includes(val)) {
+        set("sizes", [...form.sizes, val]);
+      }
+      setSizeInput("");
+    }
+  };
+  const removeSize = (s) => set("sizes", form.sizes.filter(x => x !== s));
+
+  // ── Colour multi-select helpers ───────────────────────────────────────────────
+  const toggleColour = (id) => {
+    const next = form.colour_ids.includes(id)
+      ? form.colour_ids.filter(x => x !== id)
+      : [...form.colour_ids, id];
+    set("colour_ids", next);
   };
 
   // ── Tab Content ───────────────────────────────────────────────────────────────
@@ -554,6 +637,7 @@ function ProductModal({ mode, item, onSave, onClose }) {
               ) : (
                 <Input value={form.code} onChange={e => set("code", e.target.value)} placeholder="e.g. ELR-SF-001" className="h-9 text-xs font-mono" />
               )}
+              {errors.code && <p className="text-[11px] text-red-500 mt-1">{errors.code}</p>}
             </div>
 
             {/* Brand */}
@@ -575,46 +659,112 @@ function ProductModal({ mode, item, onSave, onClose }) {
               )}
             </div>
 
-            {/* Colour + Material */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0">
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Colour</label>
-                {isView ? (
-                  <div className="flex items-center gap-2 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">
-                    {colours.find(c => c.id === form.colour_id) && (
-                      <span className="w-3.5 h-3.5 rounded-full border border-gray-200 shrink-0" style={{ backgroundColor: colours.find(c => c.id === form.colour_id)?.hex }} />
-                    )}
-                    <span className="text-xs text-gray-700">{lookup(colours, form.colour_id)}</span>
-                  </div>
-                ) : (
-                  <Select value={form.colour_id} onValueChange={v => set("colour_id", v)}>
-                    <SelectTrigger className="h-9 text-xs w-full">
-                      {/* Show name directly — avoids showing raw ID when items load asynchronously */}
-                      <span className="flex items-center gap-1.5 truncate">
-                        {form.colour_id ? (
-                          <>
-                            {colours.find(c => c.id === form.colour_id) && (
-                              <span className="w-3 h-3 rounded-full border border-gray-200 shrink-0" style={{ backgroundColor: colours.find(c => c.id === form.colour_id)?.hex }} />
-                            )}
-                            <span className="truncate">{lookup(colours, form.colour_id) !== "—" ? lookup(colours, form.colour_id) : (colours.length === 0 ? "Loading..." : "Select colour")}</span>
-                          </>
-                        ) : (
-                          <span className="text-gray-400">Select colour</span>
-                        )}
-                      </span>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {colours.map(c => (
-                        <SelectItem key={c.id} value={c.id} className="text-xs">
-                          <span className="flex items-center gap-2">
-                            <span className="w-3 h-3 rounded-full border border-gray-200 shrink-0" style={{ backgroundColor: c.hex }} />{c.name}
+            {/* Colours multi-select */}
+            <div>
+              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                Colours {!isView && <span className="text-red-500">*</span>}
+              </label>
+              {isView ? (
+                <div className="flex flex-wrap gap-1.5 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 min-h-[34px]">
+                  {(form.colour_ids ?? []).length === 0 ? (
+                    <span className="text-xs text-gray-400">—</span>
+                  ) : (
+                    (form.colour_ids ?? []).map(id => {
+                      const c = colours.find(x => x.id === id);
+                      return c ? (
+                        <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-white border border-gray-200 text-gray-700">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-gray-200" style={{ backgroundColor: c.hex }} />
+                          {c.name}
+                        </span>
+                      ) : null;
+                    })
+                  )}
+                </div>
+              ) : (
+                <div>
+                  {/* Selected colour chips */}
+                  {form.colour_ids.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {form.colour_ids.map(id => {
+                        const c = colours.find(x => x.id === id);
+                        return c ? (
+                          <span key={id} className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700">
+                            <span className="w-3 h-3 rounded-full shrink-0 border border-indigo-200" style={{ backgroundColor: c.hex }} />
+                            {c.name}
+                            <button type="button" onClick={() => toggleColour(id)} className="w-3.5 h-3.5 rounded-full bg-indigo-200 hover:bg-indigo-300 flex items-center justify-center transition-colors ml-0.5 cursor-pointer text-indigo-700 font-bold text-[9px]">×</button>
                           </span>
-                        </SelectItem>
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+                  {/* Dropdown list */}
+                  <div className="border border-input rounded-xl overflow-hidden bg-background">
+                    <div className="max-h-[120px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-200 [&::-webkit-scrollbar-thumb]:rounded-full">
+                      {colours.length === 0 ? (
+                        <p className="text-[11px] text-gray-400 px-3 py-2">Loading colours…</p>
+                      ) : (
+                        colours.map(c => {
+                          const selected = form.colour_ids.includes(c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => toggleColour(c.id)}
+                              className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors cursor-pointer ${
+                                selected ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-gray-700 hover:bg-gray-50"
+                              }`}
+                            >
+                              <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-gray-200" style={{ backgroundColor: c.hex }} />
+                              <span className="flex-1 truncate">{c.name}</span>
+                              {selected && <span className="text-indigo-600 text-[10px] font-bold">✓</span>}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                  {errors.colour_ids && <p className="text-[11px] text-red-500 mt-1">{errors.colour_ids}</p>}
+                </div>
+              )}
+            </div>
+
+            {/* Sizes tag input */}
+            <div>
+              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Sizes <span className="text-gray-400 font-normal">(optional)</span></label>
+              {isView ? (
+                <div className="flex flex-wrap gap-1.5 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 min-h-[34px]">
+                  {(form.sizes ?? []).length === 0
+                    ? <span className="text-xs text-gray-400">—</span>
+                    : (form.sizes ?? []).map(s => (
+                        <span key={s} className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">{s}</span>
+                      ))
+                  }
+                </div>
+              ) : (
+                <div>
+                  {form.sizes.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {form.sizes.map(s => (
+                        <span key={s} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 border border-gray-200 text-gray-700">
+                          {s}
+                          <button type="button" onClick={() => removeSize(s)} className="w-3.5 h-3.5 rounded-full bg-gray-300 hover:bg-gray-400 flex items-center justify-center transition-colors ml-0.5 cursor-pointer text-gray-700 font-bold text-[9px]">×</button>
+                        </span>
                       ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
+                    </div>
+                  )}
+                  <Input
+                    value={sizeInput}
+                    onChange={e => setSizeInput(e.target.value)}
+                    onKeyDown={handleSizeKeyDown}
+                    placeholder="Type a size and press Enter (e.g. S, M, L)"
+                    className="h-9 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Material */}
+            <div className="grid grid-cols-1 gap-3">
               <div className="min-w-0">
                 <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Material</label>
                 {isView ? (
@@ -800,6 +950,7 @@ function ProductModal({ mode, item, onSave, onClose }) {
                 ) : (
                   <Input type="number" min={0} value={form.sale_price} onChange={e => set("sale_price", e.target.value)} placeholder="0" className="h-9 text-xs" />
                 )}
+                {errors.sale_price && <p className="text-[11px] text-red-500 mt-1">{errors.sale_price}</p>}
               </div>
             </div>
 
@@ -815,7 +966,45 @@ function ProductModal({ mode, item, onSave, onClose }) {
               </div>
             )}
 
+            {/* Stock + SKU */}
             <div className="grid grid-cols-2 gap-3 pt-1 border-t border-gray-100">
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                  Stock {!isView && <span className="text-red-500">*</span>}
+                </label>
+                {isView ? (
+                  <div className={`text-xs font-semibold bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100 ${
+                    Number(form.stock) === 0 ? "text-red-500" : "text-gray-800"
+                  }`}>{form.stock ?? 0}</div>
+                ) : (
+                  <Input
+                    type="number"
+                    min={0}
+                    value={form.stock}
+                    onChange={e => set("stock", e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="0"
+                    className="h-9 text-xs"
+                  />
+                )}
+                {errors.stock && <p className="text-[11px] text-red-500 mt-1">{errors.stock}</p>}
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">SKU</label>
+                {isView ? (
+                  <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.sku || "—"}</div>
+                ) : (
+                  <Input
+                    value={form.sku}
+                    onChange={e => set("sku", e.target.value)}
+                    placeholder="e.g. SKU-001"
+                    className="h-9 text-xs font-mono"
+                  />
+                )}
+                {errors.sku && <p className="text-[11px] text-red-500 mt-1">{errors.sku}</p>}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] font-medium text-gray-500 mb-1 block">Display Order</label>
                 {isView ? (
@@ -883,7 +1072,7 @@ function ProductModal({ mode, item, onSave, onClose }) {
               {[
                 { field: "is_featured", label: "Featured", icon: faStar, desc: "Show in Featured section" },
                 { field: "is_new_arrivals", label: "New Arrivals", icon: faBolt, desc: "Show in New Arrivals section" },
-                { field: "_is_on_sale", label: "On Sale", icon: faPercent, desc: "Show in Sale / Offers section" },
+                { field: "is_on_sale", label: "On Sale", icon: faPercent, desc: "Show in Sale / Offers section" },
                 { field: "is_best_selling", label: "Best Selling", icon: faFire, desc: "Show in Best Sellers section" },
               ].map(({ field, label, icon, desc }) => (
                 <div key={field} className="flex items-center justify-between px-4 py-3 border-b border-gray-50 last:border-0 hover:bg-gray-50/60 transition-colors bg-white">
@@ -933,13 +1122,15 @@ function ProductModal({ mode, item, onSave, onClose }) {
                 label="Product Image"
                 preview={form.imagePreview}
                 isView={isView}
+                error={errors.image}
                 onChange={handleMainImage}
-                onRemove={() => setForm(prev => ({ ...prev, image: null, imagePreview: "" }))}
+                onRemove={() => { setForm(prev => ({ ...prev, image: null, imagePreview: "" })); setErrors(prev => ({ ...prev, image: "" })); }}
                 heightClass="h-40 min-h-[150px] max-h-[165px]"
               />
               <MultiImageUploader
                 previews={imagePreviews}
                 isView={isView}
+                error={errors.images}
                 onChange={handleAddExtras}
                 onRemove={handleRemoveExtra}
                 onReorder={handleReorderExtras}
@@ -997,11 +1188,22 @@ export default function ProductsSection() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
+  const [modalErrors, setModalErrors] = useState({});
   const [pendingDelete, setPendingDelete] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
+  const [toast, setToast] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const PAGE_LIMIT = 10;
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   // Fetch products list from API
   useEffect(() => {
@@ -1009,7 +1211,7 @@ export default function ProductsSection() {
       try {
         setLoading(true);
         setApiError(null);
-        const res = await axios.post(`${API_BASE}/view`);
+        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
 
         // Debug: log raw response to see exact shape in DevTools Console
         console.log("[ProductsSection] raw /view response:", res.data);
@@ -1049,8 +1251,17 @@ export default function ProductsSection() {
           sub_sub_category_name: typeof p.sub_sub_category_id === "object" ? (p.sub_sub_category_id?.name ?? p.sub_sub_category_id?.title ?? "") : (p.sub_sub_category_name ?? ""),
           brand_id: String(p.brand_id?._id ?? p.brand_id ?? ""),
           brand_name: typeof p.brand_id === "object" ? (p.brand_id?.name ?? p.brand_id?.title ?? "") : (p.brand_name ?? ""),
-          colour_id: String(p.colour_id?._id ?? p.colour_id ?? ""),
-          colour_name: typeof p.colour_id === "object" ? (p.colour_id?.name ?? "") : (p.colour_name ?? ""),
+          // colour_ids: populated array of objects { _id, name, code } or legacy single colour_id
+          colour_ids: (() => {
+            if (Array.isArray(p.colour_ids) && p.colour_ids.length > 0)
+              return p.colour_ids.map(c => (typeof c === "object" ? { id: String(c._id ?? ""), name: c.name ?? "", hex: c.code ?? c.hex ?? "#000" } : { id: String(c), name: "", hex: "#000" }));
+            if (p.colour_id)
+              return [{ id: String(p.colour_id?._id ?? p.colour_id ?? ""), name: (typeof p.colour_id === "object" ? (p.colour_id?.name ?? "") : (p.colour_name ?? "")), hex: (typeof p.colour_id === "object" ? (p.colour_id?.code ?? p.colour_id?.hex ?? "#000") : "#000") }];
+            return [];
+          })(),
+          sku: p.sku ?? p.product_sku ?? "",
+          stock: p.stock !== undefined && p.stock !== null ? Number(p.stock) : (p.quantity !== undefined && p.quantity !== null ? Number(p.quantity) : 0),
+          sizes: Array.isArray(p.sizes) ? p.sizes : [],
           material_id: String(p.material_id?._id ?? p.material_id ?? ""),
           material_name: typeof p.material_id === "object" ? (p.material_id?.name ?? p.material_id?.title ?? "") : (p.material_name ?? ""),
           actual_price: p.actual_price ?? p.price ?? p.mrp ?? "",
@@ -1063,7 +1274,7 @@ export default function ProductsSection() {
           order: p.order ?? 0,
           is_featured: p.is_featured ?? false,
           is_new_arrivals: p.is_new_arrivals ?? false,
-          _is_on_sale: p._is_on_sale ?? p.is_on_sale ?? false,
+          is_on_sale: p.is_on_sale ?? false,
           is_best_selling: p.is_best_selling ?? false,
           status: p.status === true ? "Active" : p.status === false ? "Inactive" : (p.status ?? "Active"),
           createdAt: p.createdAt
@@ -1071,15 +1282,21 @@ export default function ProductsSection() {
             : (p.updated_at ? new Date(p.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""),
         }));
         setItems(products);
+        const pag = res.data._paginate;
+        if (pag) {
+          setTotalPages(pag.total_page ?? 1);
+          setTotalRecords(pag.total_records ?? products.length);
+        }
       } catch (error) {
-        console.error("[ProductsSection] Fetch failed:", error.message);
-        setApiError(error.message);
+        const msg = getApiError(error);
+        console.error("[ProductsSection] Fetch failed:", msg);
+        setApiError(msg);
       } finally {
         setLoading(false);
       }
     };
     fetchProducts();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, page]);
 
   const filtered = items.filter(i =>
     i.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -1107,11 +1324,24 @@ export default function ProductsSection() {
     if (form.sub_category_id) fd.append("sub_category_id", form.sub_category_id);
     if (form.sub_sub_category_id) fd.append("sub_sub_category_id", form.sub_sub_category_id);
     if (form.brand_id) fd.append("brand_id", form.brand_id);
-    if (form.colour_id) fd.append("colour_id", form.colour_id);
     if (form.material_id) fd.append("material_id", form.material_id);
+    // colour_ids: append each id separately; send empty string if cleared so backend can process
+    if (Array.isArray(form.colour_ids) && form.colour_ids.length > 0) {
+      form.colour_ids.forEach(id => fd.append("colour_ids", id));
+    } else {
+      fd.append("colour_ids", "");
+    }
+    // sizes: append each separately; send empty string if cleared
+    if (Array.isArray(form.sizes) && form.sizes.length > 0) {
+      form.sizes.forEach(s => fd.append("sizes", s));
+    } else {
+      fd.append("sizes", "");
+    }
+    fd.append("sku", form.sku ?? "");
+    fd.append("stock", form.stock !== "" && form.stock !== undefined ? form.stock : 0);
     fd.append("is_featured", form.is_featured ? "true" : "false");
     fd.append("is_new_arrivals", form.is_new_arrivals ? "true" : "false");
-    fd.append("_is_on_sale", form._is_on_sale ? "true" : "false");
+    fd.append("is_on_sale", form.is_on_sale ? "true" : "false");
     fd.append("is_best_selling", form.is_best_selling ? "true" : "false");
     fd.append("status", form.status === "Active" ? "true" : "false");
     if (form.image) fd.append("image", form.image);
@@ -1131,47 +1361,83 @@ export default function ProductsSection() {
   };
 
   const handleSave = async (form) => {
+    setModalErrors({});
     const fd = buildFormData(form);
     try {
-      if (modal.mode === "create") {
-        await axios.post(`${API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } });
-      } else if (modal.mode === "edit") {
-        await axios.put(`${API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+      const res = modal.mode === "create"
+        ? await axios.post(`${API_BASE}/create`, fd, { headers: { "Content-Type": "multipart/form-data" } })
+        : await axios.put(`${API_BASE}/update/${form.id}`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
       }
+
+      showToast(getApiSuccess(res, modal.mode === "create" ? "Product created successfully" : "Product updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
       setModal(null);
     } catch (error) {
-      alert(`Failed to save product: ${error.response?.data?._message || error.message}`);
+      const fieldErrs = getFieldErrors(error);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(error), "error");
     }
   };
 
   const confirmDelete = async () => {
+    const isBulk = pendingDelete.ids.length > 1;
     try {
-      await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      const res = await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setPendingDelete(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefreshTrigger(prev => prev + 1);
+        }
+        return;
+      }
+      showToast(getApiSuccess(res, "Product deleted successfully"), "success");
       setSelectedIds(new Set());
       setPendingDelete(null);
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Delete failed: ${error.response?.data?._message || error.message}`);
+      showToast(getApiError(error), "error");
+      setPendingDelete(null);
+      if (isBulk) {
+        setSelectedIds(new Set());
+        setRefreshTrigger(prev => prev + 1);
+      }
     }
   };
 
   const handleBulkChangeStatus = async () => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setSelectedIds(new Set());
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status update failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
   const handleRowChangeStatus = async (item) => {
     try {
-      await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      const res = await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      alert(`Status toggle failed: ${error.message}`);
+      showToast(getApiError(error), "error");
     }
   };
 
@@ -1229,7 +1495,7 @@ export default function ProductsSection() {
               <th className="w-10 px-4 py-3">
                 <input type="checkbox" checked={filtered.length > 0 && filtered.every(i => selectedIds.has(i.id))} onChange={handleSelectAll} className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer" />
               </th>
-              {["S.No", "Image", "Product", "Category", "Price", "Flags", "Status", "Created", "Actions"].map(h => (
+              {["S.No", "Image", "Product", "Category", "Colours", "Stock", "Price", "Flags", "Status", "Actions"].map(h => (
                 <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">{h}</th>
               ))}
             </tr>
@@ -1237,13 +1503,13 @@ export default function ProductsSection() {
           <tbody className="divide-y divide-gray-50">
             {loading ? (
               <tr>
-                <td colSpan={10} className="text-center py-14 text-xs text-gray-400 animate-pulse">
+                <td colSpan={11} className="text-center py-14 text-xs text-gray-400 animate-pulse">
                   Loading products…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={10} className="text-center py-14">
+                <td colSpan={11} className="text-center py-14">
                   <div className="flex flex-col items-center gap-2">
                     <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-300">
                       <FontAwesomeIcon icon={faBoxOpen} className="text-lg" />
@@ -1268,6 +1534,33 @@ export default function ProductsSection() {
                     {item.parent_category_name || (item.parent_category_id ? "Category" : "—")}
                     {item.sub_category_name && <span className="text-gray-400 text-[10px]"> / {item.sub_category_name}</span>}
                   </td>
+                  {/* Colours swatches */}
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-0.5">
+                      {(item.colour_ids ?? []).length === 0 ? (
+                        <span className="text-[11px] text-gray-400">—</span>
+                      ) : (
+                        (item.colour_ids ?? []).slice(0, 5).map((c, ci) => (
+                          <span
+                            key={ci}
+                            title={c.name || c.id}
+                            className="w-4 h-4 rounded-full border border-white shadow-sm shrink-0 -ml-1 first:ml-0"
+                            style={{ backgroundColor: c.hex || "#ccc" }}
+                          />
+                        ))
+                      )}
+                      {(item.colour_ids ?? []).length > 5 && (
+                        <span className="text-[10px] text-gray-400 ml-1">+{item.colour_ids.length - 5}</span>
+                      )}
+                    </div>
+                  </td>
+                  {/* Stock */}
+                  <td className="px-4 py-3">
+                    <span className={`text-xs font-semibold ${Number(item.stock) === 0 ? "text-red-500" : "text-gray-700"}`}>
+                      {item.stock ?? 0}
+                    </span>
+                    {item.sku && <p className="text-[10px] text-gray-400 font-mono mt-0.5">{item.sku}</p>}
+                  </td>
                   <td className="px-4 py-3">
                     {Number(item.sale_price) > 0 ? (
                       <div>
@@ -1282,12 +1575,11 @@ export default function ProductsSection() {
                     <div className="flex flex-wrap gap-1">
                       <FlagBadge icon={faStar} label="Featured" active={item.is_featured} />
                       <FlagBadge icon={faBolt} label="New" active={item.is_new_arrivals} />
-                      <FlagBadge icon={faPercent} label="Sale" active={item._is_on_sale} />
+                      <FlagBadge icon={faPercent} label="Sale" active={item.is_on_sale} />
                       <FlagBadge icon={faFire} label="Hot" active={item.is_best_selling} />
                     </div>
                   </td>
                   <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
-                  <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{item.createdAt}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
                       <button onClick={() => setModal({ mode: "view", item })} title="View" className="w-7 h-7 rounded-md bg-blue-50 text-blue-500 flex items-center justify-center hover:bg-blue-100 transition-colors">
@@ -1315,8 +1607,27 @@ export default function ProductsSection() {
         </table>
       </div>
 
-      {modal && <ProductModal mode={modal.mode} item={modal.item} onSave={handleSave} onClose={() => setModal(null)} />}
+      {modal && (
+        <ProductModal
+          mode={modal.mode}
+          item={modal.item}
+          serverErrors={modalErrors}
+          onInvalidImage={(msg) => showToast(msg, "error")}
+          onSave={handleSave}
+          onClose={() => { setModal(null); setModalErrors({}); }}
+        />
+      )}
       {pendingDelete && <CatalogDeleteConfirm itemName={pendingDelete.label} onConfirm={confirmDelete} onCancel={() => setPendingDelete(null)} />}
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
+
+      {/* Pagination */}
+      <CatalogPagination
+        page={page}
+        totalPages={totalPages}
+        totalRecords={totalRecords}
+        limit={PAGE_LIMIT}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

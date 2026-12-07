@@ -13,10 +13,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { clearToken } from '@/lib/adminApi'
-import axios from 'axios'
-
-const AUTH_BASE = process.env.NEXT_PUBLIC_AUTH_API_BASE || 'http://localhost:8000/api/admin/auth'
+import { clearToken, adminApi } from '@/lib/adminApi'
+import { getApiError } from '@/lib/apiError'
 
 function getInitials(name = '') {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AD'
@@ -28,12 +26,18 @@ export default function AdminNavbar({ onToggleSidebar }) {
   const { isDark, toggleTheme } = useTheme()
 
   useEffect(() => {
-    axios.get(`${AUTH_BASE}/profile`)
+    adminApi.get('/profile')
       .then(res => {
+        const baseUrl = res.data?._baseUrl ?? ''
         const d = res.data?._data || res.data?.data || res.data
-        setAdmin({ name: d.name || '', profileImage: d.profileImage || '' })
+        const fullProfileImage = d.profileImage
+          ? (d.profileImage.startsWith('http') ? d.profileImage : baseUrl + d.profileImage)
+          : ''
+        setAdmin({ name: d.name || '', profileImage: fullProfileImage })
       })
-      .catch(() => {}) // silently fail
+      .catch((err) => {
+        console.warn('[AdminNavbar] Profile fetch failed:', getApiError(err))
+      })
   }, [])
 
   const handleLogout = () => {

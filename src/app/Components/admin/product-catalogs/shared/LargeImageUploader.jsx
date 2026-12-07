@@ -10,6 +10,7 @@ export default function LargeImageUploader({
   isView,
   onFileChange,
   onRemove,
+  error,
   className = "",
   heightClass = "min-h-[220px]"
 }) {
@@ -93,6 +94,7 @@ export default function LargeImageUploader({
           onChange={onFileChange}
         />
       )}
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
     </div>
   );
 }

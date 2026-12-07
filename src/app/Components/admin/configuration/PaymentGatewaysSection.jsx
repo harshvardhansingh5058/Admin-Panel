@@ -19,6 +19,8 @@ import {
   faChevronRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { getToken } from "@/lib/adminApi";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess } from "@/lib/apiError";
 
 const GATEWAY_API = process.env.NEXT_PUBLIC_PAYMENT_GATEWAY_API_BASE || "http://localhost:8000/api/admin/payment-gateway";
 
@@ -77,10 +79,16 @@ export default function PaymentGatewaysSection() {
 
   // Modals
   const [modal, setModal] = useState(null); // { mode: 'edit'|'add', data }
+  const [modalErrors, setModalErrors] = useState({});
   const [delTarget, setDelTarget] = useState(null); // { id, name, bulk }
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState(null);
+
+  const showFeedback = (message, type = "success") => {
+    setFeedback({ type, message });
+    setTimeout(() => setFeedback(null), 4000);
+  };
 
   // Load gateways
   useEffect(() => {
@@ -103,7 +111,10 @@ export default function PaymentGatewaysSection() {
         } else {
           loadLocalOrDefault();
         }
-      } catch {
+      } catch (err) {
+        if (err?.response) {
+          showFeedback(getApiError(err), "error");
+        }
         loadLocalOrDefault();
       } finally {
         setLoading(false);
@@ -116,7 +127,9 @@ export default function PaymentGatewaysSection() {
         try {
           setItems(JSON.parse(saved));
           return;
-        } catch {}
+        } catch (parseErr) {
+          console.warn("[PaymentGateways] Failed to parse saved gateways:", parseErr);
+        }
       }
       setItems(DEFAULT_GATEWAYS);
       localStorage.setItem("admin_payment_gateways", JSON.stringify(DEFAULT_GATEWAYS));
@@ -188,72 +201,78 @@ export default function PaymentGatewaysSection() {
   // Toggle Status (Project standard: faToggleOn icon)
   const toggleStatus = async (item) => {
     const newStatus = item.status === "Active" ? "Inactive" : "Active";
-    const updated = items.map((r) => (r.id === item.id ? { ...r, status: newStatus } : r));
-    saveGatewaysToStorage(updated);
-
     try {
-      await axios.put(`${GATEWAY_API}/changeStatus`, { ids: [item.id], status: newStatus }, { headers: authHeaders() });
-    } catch {}
-
-    setFeedback({ type: "success", message: `Status changed for ${item.name}` });
-    setTimeout(() => setFeedback(null), 3000);
+      const res = await axios.put(`${GATEWAY_API}/changeStatus`, { ids: [item.id], status: newStatus }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showFeedback(getApiError(res), "error");
+        return;
+      }
+      const updated = items.map((r) => (r.id === item.id ? { ...r, status: newStatus } : r));
+      saveGatewaysToStorage(updated);
+      showFeedback(getApiSuccess(res, `Status changed for ${item.name}`), "success");
+    } catch (err) {
+      showFeedback(getApiError(err), "error");
+    }
   };
 
   // Bulk Status Change
   const handleBulkChangeStatus = async () => {
     const ids = Array.from(selectedIds);
-    const updated = items.map((r) =>
-      selectedIds.has(r.id) ? { ...r, status: r.status === "Active" ? "Inactive" : "Active" } : r
-    );
-    saveGatewaysToStorage(updated);
-
     try {
-      await axios.put(`${GATEWAY_API}/changeStatus`, { ids }, { headers: authHeaders() });
-    } catch {}
-
-    setFeedback({ type: "success", message: `Updated status for ${ids.length} gateway(s)` });
-    setSelectedIds(new Set());
-    setTimeout(() => setFeedback(null), 3000);
+      const res = await axios.put(`${GATEWAY_API}/changeStatus`, { ids }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showFeedback(getApiError(res), "error");
+        return;
+      }
+      const updated = items.map((r) =>
+        selectedIds.has(r.id) ? { ...r, status: r.status === "Active" ? "Inactive" : "Active" } : r
+      );
+      saveGatewaysToStorage(updated);
+      showFeedback(getApiSuccess(res, `Updated status for ${ids.length} gateway(s)`), "success");
+      setSelectedIds(new Set());
+    } catch (err) {
+      showFeedback(getApiError(err), "error");
+    }
   };
 
   // Delete
   const confirmDelete = async () => {
     setDeleting(true);
+    const isBulk = Boolean(delTarget.bulk);
+    const ids = isBulk ? Array.from(selectedIds) : [delTarget.id];
     try {
-      let updated;
-      if (delTarget.bulk) {
-        updated = items.filter((r) => !selectedIds.has(r.id));
-        setSelectedIds(new Set());
-      } else {
-        updated = items.filter((r) => r.id !== delTarget.id);
+      const res = await axios.delete(`${GATEWAY_API}/delete`, { data: { ids }, headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showFeedback(getApiError(res), "error");
+        setDelTarget(null);
+        return;
       }
+      const updated = isBulk
+        ? items.filter((r) => !selectedIds.has(r.id))
+        : items.filter((r) => r.id !== delTarget.id);
+      if (isBulk) setSelectedIds(new Set());
       saveGatewaysToStorage(updated);
-
-      try {
-        const ids = delTarget.bulk ? Array.from(selectedIds) : [delTarget.id];
-        await axios.delete(`${GATEWAY_API}/delete`, { data: { ids }, headers: authHeaders() });
-      } catch {}
-
-      setFeedback({ type: "success", message: "Gateway deleted successfully!" });
+      showFeedback(getApiSuccess(res, "Gateway deleted successfully!"), "success");
+      setDelTarget(null);
+    } catch (err) {
+      showFeedback(getApiError(err), "error");
       setDelTarget(null);
     } finally {
       setDeleting(false);
-      setTimeout(() => setFeedback(null), 3000);
     }
   };
 
   // Save Modal (Add / Edit)
   const handleSaveModal = async (e) => {
     e.preventDefault();
-    setSaving(true);
-
     const d = modal.data;
     if (!d.name.trim()) {
-      alert("Gateway name is required");
-      setSaving(false);
+      setModalErrors({ name: "Gateway name is required" });
       return;
     }
 
+    setModalErrors({});
+    setSaving(true);
     try {
       if (modal.mode === "add") {
         const newItem = {
@@ -264,28 +283,33 @@ export default function PaymentGatewaysSection() {
           keyPoin: d.keyPoin.trim(),
           status: d.status,
         };
-        const updated = [...items, newItem];
-        saveGatewaysToStorage(updated);
-
-        try {
-          await axios.post(`${GATEWAY_API}/create`, newItem, { headers: authHeaders() });
-        } catch {}
-
-        setFeedback({ type: "success", message: "Gateway added successfully!" });
+        const res = await axios.post(`${GATEWAY_API}/create`, newItem, { headers: authHeaders() });
+        if (!isApiSuccess(res)) {
+          const fieldErrs = getFieldErrors(res);
+          if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+          else showFeedback(getApiError(res), "error");
+          return;
+        }
+        saveGatewaysToStorage([...items, newItem]);
+        showFeedback(getApiSuccess(res, "Gateway added successfully!"), "success");
       } else {
-        const updated = items.map((r) => (r.id === d.id ? { ...d } : r));
-        saveGatewaysToStorage(updated);
-
-        try {
-          await axios.put(`${GATEWAY_API}/update/${d.id}`, d, { headers: authHeaders() });
-        } catch {}
-
-        setFeedback({ type: "success", message: "Gateway updated successfully!" });
+        const res = await axios.put(`${GATEWAY_API}/update/${d.id}`, d, { headers: authHeaders() });
+        if (!isApiSuccess(res)) {
+          const fieldErrs = getFieldErrors(res);
+          if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+          else showFeedback(getApiError(res), "error");
+          return;
+        }
+        saveGatewaysToStorage(items.map((r) => (r.id === d.id ? { ...d } : r)));
+        showFeedback(getApiSuccess(res, "Gateway updated successfully!"), "success");
       }
       setModal(null);
+    } catch (err) {
+      const fieldErrs = getFieldErrors(err);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showFeedback(getApiError(err), "error");
     } finally {
       setSaving(false);
-      setTimeout(() => setFeedback(null), 3000);
     }
   };
 
@@ -302,7 +326,11 @@ export default function PaymentGatewaysSection() {
       </div>
 
       {feedback && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-lg text-xs flex items-center justify-between transition-all">
+        <div className={`px-4 py-2.5 rounded-lg text-xs flex items-center justify-between transition-all border ${
+          feedback.type === "error"
+            ? "bg-red-50 border-red-200 text-red-700"
+            : "bg-emerald-50 border-emerald-200 text-emerald-700"
+        }`}>
           <div className="flex items-center gap-2">
             <FontAwesomeIcon icon={faCheck} className="text-sm" />
             <span>{feedback.message}</span>
@@ -625,9 +653,10 @@ export default function PaymentGatewaysSection() {
                   required
                   placeholder="e.g. Rozorpay"
                   value={modal.data.name}
-                  onChange={(e) => setModal({ ...modal, data: { ...modal.data, name: e.target.value } })}
+                  onChange={(e) => { setModal({ ...modal, data: { ...modal.data, name: e.target.value } }); if (modalErrors.name) setModalErrors(p => ({ ...p, name: "" })); }}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                {modalErrors.name && <p className="text-[11px] text-red-500 mt-1">{modalErrors.name}</p>}
               </div>
 
               <div>
@@ -636,9 +665,10 @@ export default function PaymentGatewaysSection() {
                   type="text"
                   placeholder="e.g. 123456"
                   value={modal.data.keyId}
-                  onChange={(e) => setModal({ ...modal, data: { ...modal.data, keyId: e.target.value } })}
+                  onChange={(e) => { setModal({ ...modal, data: { ...modal.data, keyId: e.target.value } }); if (modalErrors.keyId) setModalErrors(p => ({ ...p, keyId: "" })); }}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                {modalErrors.keyId && <p className="text-[11px] text-red-500 mt-1">{modalErrors.keyId}</p>}
               </div>
 
               <div>
@@ -647,9 +677,10 @@ export default function PaymentGatewaysSection() {
                   type="text"
                   placeholder="e.g. 1234567890"
                   value={modal.data.keySecret}
-                  onChange={(e) => setModal({ ...modal, data: { ...modal.data, keySecret: e.target.value } })}
+                  onChange={(e) => { setModal({ ...modal, data: { ...modal.data, keySecret: e.target.value } }); if (modalErrors.keySecret) setModalErrors(p => ({ ...p, keySecret: "" })); }}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                {modalErrors.keySecret && <p className="text-[11px] text-red-500 mt-1">{modalErrors.keySecret}</p>}
               </div>
 
               <div>
@@ -658,9 +689,10 @@ export default function PaymentGatewaysSection() {
                   type="text"
                   placeholder="e.g. 1234"
                   value={modal.data.keyPoin}
-                  onChange={(e) => setModal({ ...modal, data: { ...modal.data, keyPoin: e.target.value } })}
+                  onChange={(e) => { setModal({ ...modal, data: { ...modal.data, keyPoin: e.target.value } }); if (modalErrors.keyPoin) setModalErrors(p => ({ ...p, keyPoin: "" })); }}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                {modalErrors.keyPoin && <p className="text-[11px] text-red-500 mt-1">{modalErrors.keyPoin}</p>}
               </div>
 
               <div>
@@ -729,6 +761,7 @@ export default function PaymentGatewaysSection() {
           </div>
         </div>
       )}
+      <AdminToast toast={feedback} onClose={() => setFeedback(null)} />
     </div>
   );
 }

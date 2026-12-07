@@ -21,12 +21,38 @@ export function clearToken() {
   delete axios.defaults.headers.common['Authorization']
 }
 
+let global401Attached = false
+
+function handleUnauthorized(err) {
+  if (
+    err?.response?.status === 401 &&
+    typeof window !== 'undefined' &&
+    window.location.pathname !== '/auth' &&
+    !err?.config?.url?.includes('/login')
+  ) {
+    clearToken()
+    window.location.href = '/auth'
+  }
+  return Promise.reject(err)
+}
+
+export function attachGlobalAuthInterceptor() {
+  if (global401Attached || typeof window === 'undefined') return
+  global401Attached = true
+  axios.interceptors.response.use((res) => res, handleUnauthorized)
+}
+
 // Call this on app load to restore token from localStorage into axios defaults
 export function initAuthHeader() {
   const token = getToken()
   if (token) {
     axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
   }
+  attachGlobalAuthInterceptor()
+}
+
+if (typeof window !== 'undefined') {
+  attachGlobalAuthInterceptor()
 }
 
 // ── Configured axios instance (for auth routes: login, register) ──────────────
@@ -35,17 +61,8 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-// On 401 → redirect to /auth
-api.interceptors.response.use(
-  (res) => res,
-  (err) => {
-    if (err.response?.status === 401 && typeof window !== 'undefined') {
-      clearToken()
-      window.location.href = '/auth'
-    }
-    return Promise.reject(err)
-  }
-)
+// On 401 → clear token and redirect to login (/auth)
+api.interceptors.response.use((res) => res, handleUnauthorized)
 
 export default api
 
@@ -65,15 +82,6 @@ adminApi.interceptors.request.use((config) => {
   return config
 })
 
-// On 401 → clear token and redirect to login
-adminApi.interceptors.response.use(
-  (res) => res,
-  (err) => {
-    if (err.response?.status === 401 && typeof window !== 'undefined') {
-      clearToken()
-      window.location.href = '/auth'
-    }
-    return Promise.reject(err)
-  }
-)
+// On 401 → clear token and redirect to login (/auth)
+adminApi.interceptors.response.use((res) => res, handleUnauthorized)
 

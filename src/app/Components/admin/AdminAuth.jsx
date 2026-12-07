@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import axios from 'axios'
 import { saveToken } from '@/lib/adminApi'
+import { getApiError, getFieldErrors, isApiSuccess } from '@/lib/apiError'
 
 const AUTH_BASE = process.env.NEXT_PUBLIC_AUTH_API_BASE || 'http://localhost:8000/api/admin/auth'
 
@@ -251,6 +252,12 @@ function RegisterForm() {
         phone:    form.phone,
         password: form.password,
       })
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res)
+        if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+        else setApiError(getApiError(res))
+        return
+      }
       const token = res.data?.token || res.data?._token || res.data?.data?.token
       if (token) {
         saveToken(token)
@@ -259,7 +266,9 @@ function RegisterForm() {
         setApiError('Registration successful! Please login.')
       }
     } catch (err) {
-      setApiError(err.response?.data?._message || err.response?.data?.message || 'Registration failed. Please try again.')
+      const fieldErrs = getFieldErrors(err)
+      if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+      else setApiError(getApiError(err))
     } finally {
       setLoading(false)
     }
@@ -359,7 +368,12 @@ function LoginForm() {
         email:    form.email,
         password: form.password,
       })
-      console.log('[Login] Full response:', res.data) // debug — remove after fix
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res)
+        if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+        else setApiError(getApiError(res))
+        return
+      }
       const token =
         res.data?.token        ||
         res.data?._token       ||
@@ -374,7 +388,9 @@ function LoginForm() {
         setApiError('Login failed. No token received.')
       }
     } catch (err) {
-      setApiError(err.response?.data?._message || err.response?.data?.message || 'Invalid email or password.')
+      const fieldErrs = getFieldErrors(err)
+      if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+      else setApiError(getApiError(err))
     } finally {
       setLoading(false)
     }
@@ -445,11 +461,15 @@ function ForgotPasswordForm({ onSuccess }) {
     if (!email.trim()) { setError('Email is required'); return }
     setError(''); setApiError(''); setLoading(true)
     try {
-      await axios.post(`${AUTH_BASE}/forgot-password`, { email })
+      const res = await axios.post(`${AUTH_BASE}/forgot-password`, { email })
+      if (!isApiSuccess(res)) {
+        setApiError(getApiError(res))
+        return
+      }
       setSent(true)
       setTimeout(() => onSuccess(email), 1800)  // auto-proceed to reset form
     } catch (err) {
-      setApiError(err.response?.data?._message || err.response?.data?.message || 'Failed to send reset email.')
+      setApiError(getApiError(err))
     } finally {
       setLoading(false)
     }
@@ -529,16 +549,24 @@ function ResetPasswordForm({ prefillEmail, onBackToLogin }) {
     if (!validate()) return
     setLoading(true); setApiError('')
     try {
-      await axios.post(`${AUTH_BASE}/reset-password`, {
+      const res = await axios.post(`${AUTH_BASE}/reset-password`, {
         email:           form.email,
         otp:             form.otp,
         newPassword:     form.newPassword,
         confirmPassword: form.confirmPassword,
       })
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res)
+        if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+        else setApiError(getApiError(res))
+        return
+      }
       setSuccess(true)
       setTimeout(() => onBackToLogin(), 2000)
     } catch (err) {
-      setApiError(err.response?.data?._message || err.response?.data?.message || 'Failed to reset password.')
+      const fieldErrs = getFieldErrors(err)
+      if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
+      else setApiError(getApiError(err))
     } finally {
       setLoading(false)
     }
@@ -599,38 +627,37 @@ function ResetPasswordForm({ prefillEmail, onBackToLogin }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function AdminAuth() {
-  const [mode, setMode]           = useState('login')  // 'register' | 'login' | 'forgot' | 'reset'
+  const [mode, setMode]           = useState('login')  // 'login' | 'forgot' | 'reset'
   const [forgotEmail, setForgotEmail] = useState('')
 
   // Expose setMode globally so LoginForm's button can reach it
   if (typeof window !== 'undefined') window.__adminSetMode = setMode
 
-  const isRegister = mode === 'register'
   const isForgot   = mode === 'forgot'
   const isReset    = mode === 'reset'
-  const isAuth     = mode === 'register' || mode === 'login'
+  const isAuth     = mode === 'login'
 
   // Left-panel copy per mode
   const leftTitle = isForgot || isReset
     ? 'Remember your password?'
-    : (isRegister ? 'Already Having An Account?' : "Don't Have An Account?")
+    : 'Admin Panel'
   const leftSub = isForgot
     ? 'We will send a reset OTP to your email'
     : isReset
     ? 'Enter the OTP from your email to set a new password'
-    : (isRegister ? 'We Are Happy To Have You Back' : 'Join us and get started today')
-  const leftBtnLabel = isForgot || isReset ? 'Back to Login' : (isRegister ? 'Login' : 'Register')
+    : 'Sign in to manage your store'
+  const leftBtnLabel = isForgot || isReset ? 'Back to Login' : null
   const leftBtnAction = isForgot || isReset
     ? () => setMode('login')
-    : () => setMode(isRegister ? 'login' : 'register')
+    : null
 
   // Form title / subtitle per mode
-  const formTitle = isForgot ? 'Forgot Password' : isReset ? 'Reset Password' : (isRegister ? 'Create Account' : 'Welcome Back')
+  const formTitle = isForgot ? 'Forgot Password' : isReset ? 'Reset Password' : 'Welcome Back'
   const formSub   = isForgot
     ? 'Enter your email to receive a reset OTP'
     : isReset
     ? 'Enter the OTP and your new password'
-    : (isRegister ? 'Get started by creating your new account' : 'Sign in to continue to the admin panel')
+    : 'Sign in to continue to the admin panel'
 
   return (
     <div className="min-h-screen w-screen overflow-x-hidden bg-[#eef0f5] flex items-center justify-center p-4">
@@ -646,35 +673,22 @@ export default function AdminAuth() {
           <div className="text-center">
             <p className="text-sm font-semibold text-gray-700">{leftTitle}</p>
             <p className="text-xs text-gray-400 mt-1 mb-4">{leftSub}</p>
-            <button
-              id="auth-mode-toggle"
-              onClick={leftBtnAction}
-              className="px-8 py-2 rounded-lg border border-[#2b3d7e] text-[#2b3d7e] text-sm font-medium
-                hover:bg-[#2b3d7e] hover:text-white transition-all duration-200 active:scale-95"
-            >
-              {leftBtnLabel}
-            </button>
+            {leftBtnLabel && (
+              <button
+                id="auth-mode-toggle"
+                onClick={leftBtnAction}
+                className="px-8 py-2 rounded-lg border border-[#2b3d7e] text-[#2b3d7e] text-sm font-medium
+                  hover:bg-[#2b3d7e] hover:text-white transition-all duration-200 active:scale-95"
+              >
+                {leftBtnLabel}
+              </button>
+            )}
           </div>
         </div>
 
         {/* ── Right panel (form) ──────────────────────────────── */}
         <div className="flex-1">
-          {/* Mobile tab bar — only for login/register */}
-          {isAuth && (
-            <div className="flex md:hidden justify-center gap-6 pt-6 px-6">
-              {['register', 'login'].map((m) => (
-                <button
-                  key={m}
-                  id={`mobile-tab-${m}`}
-                  onClick={() => setMode(m)}
-                  className={`text-sm font-semibold pb-1 border-b-2 capitalize transition-colors
-                    ${mode === m ? 'border-[#2b3d7e] text-[#2b3d7e]' : 'border-transparent text-gray-400'}`}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Mobile tab bar hidden — register is disabled */}
 
           {/* Form area */}
           <div key={mode} className="animate-in fade-in slide-in-from-right-4 duration-300 px-8 py-8">
@@ -695,7 +709,6 @@ export default function AdminAuth() {
             <h1 className="text-2xl font-bold text-gray-800 mb-1">{formTitle}</h1>
             <p className="text-sm text-gray-500 mb-5">{formSub}</p>
 
-            {mode === 'register' && <RegisterForm />}
             {mode === 'login'    && <LoginForm />}
             {mode === 'forgot'   && (
               <ForgotPasswordForm

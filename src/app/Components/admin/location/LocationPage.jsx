@@ -10,6 +10,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { Input } from "@/components/ui/input";
 import { getToken } from "@/lib/adminApi";
+import AdminToast from "../shared/AdminToast";
+import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess } from "@/lib/apiError";
 
 // ── API Base URLs ──────────────────────────────────────────────────────────────
 const COUNTRY_API = process.env.NEXT_PUBLIC_COUNTRY_API_BASE || "http://localhost:8000/api/admin/countries";
@@ -64,12 +66,13 @@ function Pagination({ page, totalPages, setPage }) {
   );
 }
 
-function Field({ label, value, onChange, placeholder, type = "text" }) {
+function Field({ label, value, onChange, placeholder, type = "text", error }) {
   return (
     <div>
       <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}</label>
       <input type={type} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition" />
+        className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 transition ${error ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`} />
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
@@ -196,7 +199,7 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd, showChangeStatus = tr
 // ═══════════════════════════════════════════════════════════════════
 // COUNTRIES TAB
 // ═══════════════════════════════════════════════════════════════════
-function CountriesTab() {
+function CountriesTab({ showToast }) {
   const [items, setItems]           = useState([]);
   const [loading, setLoading]       = useState(true);
   const [apiError, setApiError]     = useState(null);
@@ -205,6 +208,7 @@ function CountriesTab() {
   const [statusF, setStatusF]       = useState("All");
   const [page, setPage]             = useState(1);
   const [modal, setModal]           = useState(null);
+  const [modalErrors, setModalErrors] = useState({});
   const [saving, setSaving]         = useState(false);
   const [delTarget, setDelTarget]   = useState(null);
   const [deleting, setDeleting]     = useState(false);
@@ -223,7 +227,7 @@ function CountriesTab() {
           status: normaliseStatus(c.status),
         }))
       );
-    } catch (err) { setApiError(err.response?.data?.message ?? err.message); }
+    } catch (err) { setApiError(getApiError(err)); }
     finally { setLoading(false); }
   }, [refresh]);
 
@@ -244,47 +248,90 @@ function CountriesTab() {
     setSelectedIds((prev) => { const n = new Set(prev); allPageSelected ? ids.forEach((id) => n.delete(id)) : ids.forEach((id) => n.add(id)); return n; });
   };
 
-  const openAdd  = () => setModal({ mode: "add",  data: { name: "", code: "", status: "Active" } });
+  const openAdd  = () => { setModalErrors({}); setModal({ mode: "add",  data: { name: "", code: "", status: "Active" } }); };
   const openEdit = async (row) => {
+    setModalErrors({});
     try {
       const res = await axios.post(`${COUNTRY_API}/details/${row.id}`, {}, { headers: authHeaders() });
       const d = res.data._data ?? res.data.data ?? res.data ?? row;
       setModal({ mode: "edit", data: { id: d._id ?? d.id ?? row.id, name: d.name ?? row.name, code: d.code ?? d.countryCode ?? row.code, status: normaliseStatus(d.status ?? row.status) } });
     } catch { setModal({ mode: "edit", data: { ...row } }); }
   };
-  const setF = (k, v) => setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+  const setF = (k, v) => {
+    setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+    if (modalErrors[k]) setModalErrors((prev) => ({ ...prev, [k]: "" }));
+  };
 
   const save = async () => {
-    if (!modal.data.name.trim()) return;
+    if (!modal.data.name.trim()) {
+      setModalErrors({ name: "Country name is required" });
+      return;
+    }
+    setModalErrors({});
     setSaving(true);
     try {
       const payload = { name: modal.data.name.trim(), code: modal.data.code.trim().toUpperCase(), status: modal.data.status === "Active" };
-      if (modal.mode === "add") { await axios.post(`${COUNTRY_API}/create`, payload, { headers: authHeaders() }); }
-      else { await axios.put(`${COUNTRY_API}/update/${modal.data.id}`, payload, { headers: authHeaders() }); }
+      const res = modal.mode === "add"
+        ? await axios.post(`${COUNTRY_API}/create`, payload, { headers: authHeaders() })
+        : await axios.put(`${COUNTRY_API}/update/${modal.data.id}`, payload, { headers: authHeaders() });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, modal.mode === "add" ? "Country added successfully" : "Country updated successfully"), "success");
       setModal(null); setRefresh((n) => n + 1);
-    } catch (err) { alert(`Save failed: ${err.response?.data?.message ?? err.message}`); }
+    } catch (err) {
+      const fieldErrs = getFieldErrors(err);
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(err), "error");
+    }
     finally { setSaving(false); }
   };
 
   const toggleStatus = async (row) => {
-    try { await axios.put(`${COUNTRY_API}/changeStatus`, { ids: [row.id] }, { headers: authHeaders() }); setRefresh((n) => n + 1); }
-    catch (err) { alert(`Status toggle failed: ${err.response?.data?.message ?? err.message}`); }
+    try {
+      const res = await axios.put(`${COUNTRY_API}/changeStatus`, { ids: [row.id] }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) { showToast(getApiError(res), "error"); return; }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setRefresh((n) => n + 1);
+    }
+    catch (err) { showToast(getApiError(err), "error"); }
   };
 
   const handleBulkChangeStatus = async () => {
-    try { await axios.put(`${COUNTRY_API}/changeStatus`, { ids: Array.from(selectedIds) }, { headers: authHeaders() }); setSelectedIds(new Set()); setRefresh((n) => n + 1); }
-    catch (err) { alert(`Bulk status failed: ${err.response?.data?.message ?? err.message}`); }
+    try {
+      const res = await axios.put(`${COUNTRY_API}/changeStatus`, { ids: Array.from(selectedIds) }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) { showToast(getApiError(res), "error"); return; }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setSelectedIds(new Set()); setRefresh((n) => n + 1);
+    }
+    catch (err) { showToast(getApiError(err), "error"); }
   };
 
   const handleBulkDelete = () => setDelTarget({ id: null, name: `${selectedIds.size} countries`, bulk: true });
 
   const confirmDel = async () => {
     setDeleting(true);
+    const isBulk = Boolean(delTarget.bulk);
     try {
-      const ids = delTarget.bulk ? Array.from(selectedIds) : [delTarget.id];
-      await axios.delete(`${COUNTRY_API}/delete`, { data: { ids }, headers: authHeaders() });
-      setDelTarget(null); if (delTarget.bulk) setSelectedIds(new Set()); setRefresh((n) => n + 1);
-    } catch (err) { alert(`Delete failed: ${err.response?.data?.message ?? err.message}`); }
+      const ids = isBulk ? Array.from(selectedIds) : [delTarget.id];
+      const res = await axios.delete(`${COUNTRY_API}/delete`, { data: { ids }, headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setDelTarget(null);
+        if (isBulk) { setSelectedIds(new Set()); setRefresh((n) => n + 1); }
+        return;
+      }
+      showToast(getApiSuccess(res, "Deleted successfully"), "success");
+      setDelTarget(null); if (isBulk) setSelectedIds(new Set()); setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+      setDelTarget(null);
+      if (isBulk) { setSelectedIds(new Set()); setRefresh((n) => n + 1); }
+    }
     finally { setDeleting(false); }
   };
 
@@ -371,9 +418,9 @@ function CountriesTab() {
       </div>
 
       {modal && (
-        <Modal title={modal.mode === "add" ? "Add Country" : "Edit Country"} onClose={() => setModal(null)} onSave={save} saveLabel={modal.mode === "add" ? "Add Country" : "Save Changes"} saving={saving}>
-          <Field label="Country Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. India" />
-          <Field label="Country Code" value={modal.data.code} onChange={(v) => setF("code", v.toUpperCase())} placeholder="e.g. IN" />
+        <Modal title={modal.mode === "add" ? "Add Country" : "Edit Country"} onClose={() => { setModal(null); setModalErrors({}); }} onSave={save} saveLabel={modal.mode === "add" ? "Add Country" : "Save Changes"} saving={saving}>
+          <Field label="Country Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. India" error={modalErrors.name} />
+          <Field label="Country Code" value={modal.data.code} onChange={(v) => setF("code", v.toUpperCase())} placeholder="e.g. IN" error={modalErrors.code} />
           <SelectField label="Status" value={modal.data.status} onChange={(v) => setF("status", v)} options={["Active", "Inactive"]} />
         </Modal>
       )}
@@ -385,7 +432,7 @@ function CountriesTab() {
 // ═══════════════════════════════════════════════════════════════════
 // STATES TAB
 // ═══════════════════════════════════════════════════════════════════
-function StatesTab() {
+function StatesTab({ showToast }) {
   const [countries, setCountries]     = useState([]);
   const [items, setItems]             = useState([]);
   const [loading, setLoading]         = useState(true);
@@ -396,6 +443,7 @@ function StatesTab() {
   const [statusF, setStatusF]         = useState("All");
   const [page, setPage]               = useState(1);
   const [modal, setModal]             = useState(null);
+  const [modalErrors, setModalErrors] = useState({});
   const [saving, setSaving]           = useState(false);
   const [delTarget, setDelTarget]     = useState(null);
   const [deleting, setDeleting]       = useState(false);
@@ -418,7 +466,7 @@ function StatesTab() {
         countryId: s.country_id ?? s.countryId ?? s.country?._id ?? "",
         status:    normaliseStatus(s.status),
       })));
-    } catch (err) { setApiError(err.response?.data?.message ?? err.message); }
+    } catch (err) { setApiError(getApiError(err)); }
     finally { setLoading(false); }
   }, [refresh]);
 
@@ -441,47 +489,92 @@ function StatesTab() {
     setSelectedIds((prev) => { const n = new Set(prev); allPageSelected ? ids.forEach((id) => n.delete(id)) : ids.forEach((id) => n.add(id)); return n; });
   };
 
-  const openAdd  = () => setModal({ mode: "add", data: { name: "", code: "", countryId: countries[0]?.id ?? "", status: "Active" } });
+  const openAdd  = () => { setModalErrors({}); setModal({ mode: "add", data: { name: "", code: "", countryId: countries[0]?.id ?? "", status: "Active" } }); };
   const openEdit = async (row) => {
+    setModalErrors({});
     try {
       const res = await axios.post(`${STATE_API}/details/${row.id}`, {}, { headers: authHeaders() });
       const d = res.data._data ?? res.data.data ?? res.data ?? row;
       setModal({ mode: "edit", data: { id: d._id ?? d.id ?? row.id, name: d.name ?? row.name, code: d.code ?? d.stateCode ?? row.code, countryId: d.country_id ?? d.countryId ?? d.country?._id ?? row.countryId, status: normaliseStatus(d.status ?? row.status) } });
     } catch { setModal({ mode: "edit", data: { ...row } }); }
   };
-  const setF = (k, v) => setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+  const setF = (k, v) => {
+    setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+    if (modalErrors[k]) setModalErrors((prev) => ({ ...prev, [k]: "" }));
+  };
 
   const save = async () => {
-    if (!modal.data.name.trim() || !modal.data.countryId) return;
+    const nextErrs = {};
+    if (!modal.data.countryId) nextErrs.countryId = "Country is required";
+    if (!modal.data.name.trim()) nextErrs.name = "State name is required";
+    if (Object.keys(nextErrs).length) { setModalErrors(nextErrs); return; }
+    setModalErrors({});
     setSaving(true);
     try {
       const payload = { name: modal.data.name.trim(), code: modal.data.code.trim().toUpperCase(), country_id: modal.data.countryId, status: modal.data.status === "Active" };
-      if (modal.mode === "add") { await axios.post(`${STATE_API}/create`, payload, { headers: authHeaders() }); }
-      else { await axios.put(`${STATE_API}/update/${modal.data.id}`, payload, { headers: authHeaders() }); }
+      const res = modal.mode === "add"
+        ? await axios.post(`${STATE_API}/create`, payload, { headers: authHeaders() })
+        : await axios.put(`${STATE_API}/update/${modal.data.id}`, payload, { headers: authHeaders() });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (fieldErrs.country_id && !fieldErrs.countryId) fieldErrs.countryId = fieldErrs.country_id;
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, modal.mode === "add" ? "State added successfully" : "State updated successfully"), "success");
       setModal(null); setRefresh((n) => n + 1);
-    } catch (err) { alert(`Save failed: ${err.response?.data?.message ?? err.message}`); }
+    } catch (err) {
+      const fieldErrs = getFieldErrors(err);
+      if (fieldErrs.country_id && !fieldErrs.countryId) fieldErrs.countryId = fieldErrs.country_id;
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(err), "error");
+    }
     finally { setSaving(false); }
   };
 
   const toggleStatus = async (row) => {
-    try { await axios.put(`${STATE_API}/changeStatus`, { ids: [row.id] }, { headers: authHeaders() }); setRefresh((n) => n + 1); }
-    catch (err) { alert(`Status toggle failed: ${err.response?.data?.message ?? err.message}`); }
+    try {
+      const res = await axios.put(`${STATE_API}/changeStatus`, { ids: [row.id] }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) { showToast(getApiError(res), "error"); return; }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setRefresh((n) => n + 1);
+    }
+    catch (err) { showToast(getApiError(err), "error"); }
   };
 
   const handleBulkChangeStatus = async () => {
-    try { await axios.put(`${STATE_API}/changeStatus`, { ids: Array.from(selectedIds) }, { headers: authHeaders() }); setSelectedIds(new Set()); setRefresh((n) => n + 1); }
-    catch (err) { alert(`Bulk status failed: ${err.response?.data?.message ?? err.message}`); }
+    try {
+      const res = await axios.put(`${STATE_API}/changeStatus`, { ids: Array.from(selectedIds) }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) { showToast(getApiError(res), "error"); return; }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setSelectedIds(new Set()); setRefresh((n) => n + 1);
+    }
+    catch (err) { showToast(getApiError(err), "error"); }
   };
 
   const handleBulkDelete = () => setDelTarget({ id: null, name: `${selectedIds.size} states`, bulk: true });
 
   const confirmDel = async () => {
     setDeleting(true);
+    const isBulk = Boolean(delTarget.bulk);
     try {
-      const ids = delTarget.bulk ? Array.from(selectedIds) : [delTarget.id];
-      await axios.delete(`${STATE_API}/delete`, { data: { ids }, headers: authHeaders() });
-      setDelTarget(null); if (delTarget.bulk) setSelectedIds(new Set()); setRefresh((n) => n + 1);
-    } catch (err) { alert(`Delete failed: ${err.response?.data?.message ?? err.message}`); }
+      const ids = isBulk ? Array.from(selectedIds) : [delTarget.id];
+      const res = await axios.delete(`${STATE_API}/delete`, { data: { ids }, headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setDelTarget(null);
+        if (isBulk) { setSelectedIds(new Set()); setRefresh((n) => n + 1); }
+        return;
+      }
+      showToast(getApiSuccess(res, "Deleted successfully"), "success");
+      setDelTarget(null); if (isBulk) setSelectedIds(new Set()); setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+      setDelTarget(null);
+      if (isBulk) { setSelectedIds(new Set()); setRefresh((n) => n + 1); }
+    }
     finally { setDeleting(false); }
   };
 
@@ -573,17 +666,18 @@ function StatesTab() {
       </div>
 
       {modal && (
-        <Modal title={modal.mode === "add" ? "Add State" : "Edit State"} onClose={() => setModal(null)} onSave={save} saveLabel={modal.mode === "add" ? "Add State" : "Save Changes"} saving={saving}>
+        <Modal title={modal.mode === "add" ? "Add State" : "Edit State"} onClose={() => { setModal(null); setModalErrors({}); }} onSave={save} saveLabel={modal.mode === "add" ? "Add State" : "Save Changes"} saving={saving}>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1.5">Country *</label>
             <select value={modal.data.countryId} onChange={(e) => setF("countryId", e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${modalErrors.countryId ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}>
               <option value="">— Select Country —</option>
               {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            {modalErrors.countryId && <p className="text-[11px] text-red-500 mt-1">{modalErrors.countryId}</p>}
           </div>
-          <Field label="State Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. Maharashtra" />
-          <Field label="State Code" value={modal.data.code} onChange={(v) => setF("code", v.toUpperCase())} placeholder="e.g. MH" />
+          <Field label="State Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. Maharashtra" error={modalErrors.name} />
+          <Field label="State Code" value={modal.data.code} onChange={(v) => setF("code", v.toUpperCase())} placeholder="e.g. MH" error={modalErrors.code} />
           <SelectField label="Status" value={modal.data.status} onChange={(v) => setF("status", v)} options={["Active", "Inactive"]} />
         </Modal>
       )}
@@ -595,7 +689,7 @@ function StatesTab() {
 // ═══════════════════════════════════════════════════════════════════
 // CITIES TAB
 // ═══════════════════════════════════════════════════════════════════
-function CitiesTab() {
+function CitiesTab({ showToast }) {
   const [countries, setCountries]       = useState([]);
   const [states, setStates]             = useState([]);
   const [items, setItems]               = useState([]);
@@ -608,6 +702,7 @@ function CitiesTab() {
   const [statusF, setStatusF]           = useState("All");
   const [page, setPage]                 = useState(1);
   const [modal, setModal]               = useState(null);
+  const [modalErrors, setModalErrors]   = useState({});
   const [modalCountry, setModalCountry] = useState("All");
   const [saving, setSaving]             = useState(false);
   const [delTarget, setDelTarget]       = useState(null);
@@ -628,7 +723,7 @@ function CitiesTab() {
       setCountries((Array.isArray(rawCtry) ? rawCtry : []).map((c) => ({ id: c._id ?? c.id ?? "", name: c.name ?? "" })));
       setStates((Array.isArray(rawSt) ? rawSt : []).map((s) => ({ id: s._id ?? s.id ?? "", name: s.name ?? "", countryId: s.country_id ?? s.countryId ?? s.country?._id ?? "" })));
       setItems((Array.isArray(rawCty) ? rawCty : []).map((c) => ({ id: c._id ?? c.id ?? "", name: c.name ?? "", pincode: c.pincode ?? c.zip ?? "", stateId: c.state_id ?? c.stateId ?? c.state?._id ?? "", status: normaliseStatus(c.status) })));
-    } catch (err) { setApiError(err.response?.data?.message ?? err.message); }
+    } catch (err) { setApiError(getApiError(err)); }
     finally { setLoading(false); }
   }, [refresh]);
 
@@ -657,8 +752,9 @@ function CitiesTab() {
     setSelectedIds((prev) => { const n = new Set(prev); allPageSelected ? ids.forEach((id) => n.delete(id)) : ids.forEach((id) => n.add(id)); return n; });
   };
 
-  const openAdd = () => { setModalCountry("All"); setModal({ mode: "add", data: { name: "", pincode: "", stateId: states[0]?.id ?? "", status: "Active" } }); };
+  const openAdd = () => { setModalErrors({}); setModalCountry("All"); setModal({ mode: "add", data: { name: "", pincode: "", stateId: states[0]?.id ?? "", status: "Active" } }); };
   const openEdit = async (row) => {
+    setModalErrors({});
     const st = stateMap[row.stateId]; setModalCountry(st?.countryId ?? "All");
     try {
       const res = await axios.post(`${CITY_API}/details/${row.id}`, {}, { headers: authHeaders() });
@@ -666,55 +762,86 @@ function CitiesTab() {
       setModal({ mode: "edit", data: { id: d._id ?? d.id ?? row.id, name: d.name ?? row.name, pincode: d.pincode ?? d.zip ?? row.pincode, stateId: d.state_id ?? d.stateId ?? d.state?._id ?? row.stateId, status: normaliseStatus(d.status ?? row.status) } });
     } catch { setModal({ mode: "edit", data: { ...row } }); }
   };
-  const setF = (k, v) => setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+  const setF = (k, v) => {
+    setModal((m) => ({ ...m, data: { ...m.data, [k]: v } }));
+    if (modalErrors[k]) setModalErrors((prev) => ({ ...prev, [k]: "" }));
+  };
 
   const save = async () => {
-    if (!modal.data.name.trim() || !modal.data.stateId) return;
+    const nextErrs = {};
+    if (!modal.data.stateId) nextErrs.stateId = "State is required";
+    if (!modal.data.name.trim()) nextErrs.name = "City name is required";
+    if (Object.keys(nextErrs).length) { setModalErrors(nextErrs); return; }
+    setModalErrors({});
     setSaving(true);
     try {
       const payload = { name: modal.data.name.trim(), pincode: modal.data.pincode.trim(), state_id: modal.data.stateId, status: modal.data.status === "Active" };
-      if (modal.mode === "add") { await axios.post(`${CITY_API}/create`, payload, { headers: authHeaders() }); }
-      else { await axios.put(`${CITY_API}/update/${modal.data.id}`, payload, { headers: authHeaders() }); }
+      const res = modal.mode === "add"
+        ? await axios.post(`${CITY_API}/create`, payload, { headers: authHeaders() })
+        : await axios.put(`${CITY_API}/update/${modal.data.id}`, payload, { headers: authHeaders() });
+
+      if (!isApiSuccess(res)) {
+        const fieldErrs = getFieldErrors(res);
+        if (fieldErrs.state_id && !fieldErrs.stateId) fieldErrs.stateId = fieldErrs.state_id;
+        if (fieldErrs.zip && !fieldErrs.pincode) fieldErrs.pincode = fieldErrs.zip;
+        if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+        else showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, modal.mode === "add" ? "City added successfully" : "City updated successfully"), "success");
       setModal(null); setRefresh((n) => n + 1);
-    } catch (err) { alert(`Save failed: ${err.response?.data?.message ?? err.message}`); }
+    } catch (err) {
+      const fieldErrs = getFieldErrors(err);
+      if (fieldErrs.state_id && !fieldErrs.stateId) fieldErrs.stateId = fieldErrs.state_id;
+      if (fieldErrs.zip && !fieldErrs.pincode) fieldErrs.pincode = fieldErrs.zip;
+      if (Object.keys(fieldErrs).length > 0) setModalErrors(fieldErrs);
+      else showToast(getApiError(err), "error");
+    }
     finally { setSaving(false); }
   };
 
-  // Cities has no /changeStatus — toggle via PUT /update/:id with flipped status
+  // Cities now have /changeStatus — matches state & country pattern
   const toggleStatus = async (row) => {
-    const newStatus = row.status === "Active" ? false : true;
     try {
-      await axios.put(`${CITY_API}/update/${row.id}`, { name: row.name, pincode: row.pincode, state_id: row.stateId, status: newStatus }, { headers: authHeaders() });
+      const res = await axios.put(`${CITY_API}/changeStatus`, { ids: [row.id] }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) { showToast(getApiError(res), "error"); return; }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
       setRefresh((n) => n + 1);
-    } catch (err) { alert(`Status toggle failed: ${err.response?.data?.message ?? err.message}`); }
+    }
+    catch (err) { showToast(getApiError(err), "error"); }
   };
 
-  // Cities has no /changeStatus endpoint — bulk toggle via parallel PUT /update/:id
+  // Bulk status toggle via /changeStatus
   const handleBulkChangeStatus = async () => {
     try {
-      const selected = items.filter((r) => selectedIds.has(r.id));
-      await Promise.all(
-        selected.map((row) =>
-          axios.put(`${CITY_API}/update/${row.id}`,
-            { name: row.name, pincode: row.pincode, state_id: row.stateId, status: row.status !== "Active" },
-            { headers: authHeaders() }
-          )
-        )
-      );
-      setSelectedIds(new Set());
-      setRefresh((n) => n + 1);
-    } catch (err) { alert(`Bulk status failed: ${err.response?.data?.message ?? err.message}`); }
+      const res = await axios.put(`${CITY_API}/changeStatus`, { ids: Array.from(selectedIds) }, { headers: authHeaders() });
+      if (!isApiSuccess(res)) { showToast(getApiError(res), "error"); return; }
+      showToast(getApiSuccess(res, "Status updated successfully"), "success");
+      setSelectedIds(new Set()); setRefresh((n) => n + 1);
+    } catch (err) { showToast(getApiError(err), "error"); }
   };
 
   const handleBulkDelete = () => setDelTarget({ id: null, name: `${selectedIds.size} cities`, bulk: true });
 
   const confirmDel = async () => {
     setDeleting(true);
+    const isBulk = Boolean(delTarget.bulk);
     try {
-      const ids = delTarget.bulk ? Array.from(selectedIds) : [delTarget.id];
-      await axios.delete(`${CITY_API}/delete`, { data: { ids }, headers: authHeaders() });
-      setDelTarget(null); if (delTarget.bulk) setSelectedIds(new Set()); setRefresh((n) => n + 1);
-    } catch (err) { alert(`Delete failed: ${err.response?.data?.message ?? err.message}`); }
+      const ids = isBulk ? Array.from(selectedIds) : [delTarget.id];
+      const res = await axios.delete(`${CITY_API}/delete`, { data: { ids }, headers: authHeaders() });
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        setDelTarget(null);
+        if (isBulk) { setSelectedIds(new Set()); setRefresh((n) => n + 1); }
+        return;
+      }
+      showToast(getApiSuccess(res, "Deleted successfully"), "success");
+      setDelTarget(null); if (isBulk) setSelectedIds(new Set()); setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+      setDelTarget(null);
+      if (isBulk) { setSelectedIds(new Set()); setRefresh((n) => n + 1); }
+    }
     finally { setDeleting(false); }
   };
 
@@ -815,7 +942,7 @@ function CitiesTab() {
       </div>
 
       {modal && (
-        <Modal title={modal.mode === "add" ? "Add City" : "Edit City"} onClose={() => setModal(null)} onSave={save} saveLabel={modal.mode === "add" ? "Add City" : "Save Changes"} saving={saving}>
+        <Modal title={modal.mode === "add" ? "Add City" : "Edit City"} onClose={() => { setModal(null); setModalErrors({}); }} onSave={save} saveLabel={modal.mode === "add" ? "Add City" : "Save Changes"} saving={saving}>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1.5">Country</label>
             <select value={modalCountry} onChange={(e) => { setModalCountry(e.target.value); setF("stateId", ""); }}
@@ -827,13 +954,14 @@ function CitiesTab() {
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1.5">State *</label>
             <select value={modal.data.stateId} onChange={(e) => setF("stateId", e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${modalErrors.stateId ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}>
               <option value="">— Select State —</option>
               {modalStates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
+            {modalErrors.stateId && <p className="text-[11px] text-red-500 mt-1">{modalErrors.stateId}</p>}
           </div>
-          <Field label="City Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. Mumbai" />
-          <Field label="Pincode / ZIP" value={modal.data.pincode} onChange={(v) => setF("pincode", v)} placeholder="e.g. 400001" />
+          <Field label="City Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. Mumbai" error={modalErrors.name} />
+          <Field label="Pincode / ZIP" value={modal.data.pincode} onChange={(v) => setF("pincode", v)} placeholder="e.g. 400001" error={modalErrors.pincode} />
           <SelectField label="Status" value={modal.data.status} onChange={(v) => setF("status", v)} options={["Active", "Inactive"]} />
         </Modal>
       )}
@@ -847,6 +975,13 @@ function CitiesTab() {
 // ═══════════════════════════════════════════════════════════════════
 export default function LocationPage() {
   const [activeTab, setActiveTab] = useState("country");
+  const [toast, setToast] = useState(null);
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -864,9 +999,10 @@ export default function LocationPage() {
           </button>
         ))}
       </div>
-      {activeTab === "country" && <CountriesTab />}
-      {activeTab === "state"   && <StatesTab   />}
-      {activeTab === "city"    && <CitiesTab   />}
+      {activeTab === "country" && <CountriesTab showToast={showToast} />}
+      {activeTab === "state"   && <StatesTab showToast={showToast} />}
+      {activeTab === "city"    && <CitiesTab showToast={showToast} />}
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

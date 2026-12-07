@@ -10,10 +10,13 @@
   import { Button } from "@/components/ui/button";
   import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
   import CatalogDeleteConfirm from "./shared/CatalogDeleteConfirm";
+  import CatalogPagination from "./shared/CatalogPagination";
+  import AdminToast from "../shared/AdminToast";
+  import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess } from "@/lib/apiError";
 
 
   // Direct backend API — base URL from env (NEXT_PUBLIC_ so Next.js exposes it client-side)
-  const API_BASE = process.env.NEXT_PUBLIC_MATERIAL_API_BASE;
+  const API_BASE = process.env.NEXT_PUBLIC_MATERIAL_API_BASE || "http://localhost:8000/api/admin/material";
   const STATUS_OPTIONS = ["Active", "Inactive"];
   const emptyForm = { name: "", status: "Active", order: 0 };
 
@@ -31,10 +34,18 @@
   }
 
   // ── Create / Edit / View modal ───
-  function MaterialModal({ mode, item, onSave, onClose }) {
+  function MaterialModal({ mode, item, serverErrors, onSave, onClose }) {
     const isView = mode === "view";
     const [form, setForm] = useState(item ? { ...item } : { ...emptyForm });
     const [errors, setErrors] = useState({});
+
+    useEffect(() => {
+      if (serverErrors && Object.keys(serverErrors).length > 0) {
+        const mapped = { ...serverErrors };
+        if (mapped.title && !mapped.name) mapped.name = mapped.title;
+        setErrors(prev => ({ ...prev, ...mapped }));
+      }
+    }, [serverErrors]);
 
     const set = (field, value) => {
       setForm(prev => ({ ...prev, [field]: value }));
@@ -146,10 +157,21 @@
     const [items, setItems] = useState([]);
     const [search, setSearch] = useState("");
     const [modal, setModal] = useState(null);
+    const [modalErrors, setModalErrors] = useState({});
     const [pendingDelete, setPendingDelete] = useState(null); // { ids: [], label: string }
     const [selectedIds, setSelectedIds] = useState(new Set());
     const [loading, setLoading] = useState(true);
     const [apiError, setApiError] = useState(null);
+    const [toast, setToast] = useState(null);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalRecords, setTotalRecords] = useState(0);
+    const PAGE_LIMIT = 10;
+
+    const showToast = (msg, type = "success") => {
+      setToast({ msg, type });
+      setTimeout(() => setToast(null), 4000);
+    };
 
     // Trigger state to refetch data from API
     const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -161,10 +183,11 @@
           setLoading(true);
           setApiError(null);
 
-          const res = await axios.post(`${API_BASE}/view`);
+          const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
 
           // backend return structure contains '_data'
-          const materials = (res.data._data ?? res.data.data ?? res.data).map((m) => ({
+          const rawData = res.data._data ?? res.data.data ?? res.data;
+          const materials = (Array.isArray(rawData) ? rawData : []).map((m) => ({
             id: m.id ?? m._id ?? "",
             name: m.title ?? "",
             slug: m.slug ?? "",
@@ -173,16 +196,22 @@
           }));
 
           setItems(materials);
+          const pag = res.data._paginate;
+          if (pag) {
+            setTotalPages(pag.total_page ?? 1);
+            setTotalRecords(pag.total_records ?? materials.length);
+          }
         } catch (error) {
-          console.error("[MaterialsSection] Fetch failed:", error.message);
-          setApiError(error.message);
+          const msg = getApiError(error);
+          console.error("[MaterialsSection] Fetch failed:", msg);
+          setApiError(msg);
         } finally {
           setLoading(false);
         }
       };
 
       fetchMaterials();
-    }, [refreshTrigger]);
+    }, [refreshTrigger, page]);
 
     // Live search filter across name and id
     const filtered = items.filter(i =>
@@ -192,27 +221,35 @@
 
     const handleSave = async (form) => {
       const isStatusActive = form.status === "Active";
-      if (modal.mode === "create") {
-        try {
-          // Convert status string ("Active" / "Inactive") to backend boolean (true / false)
-          // Call backend POST /create directly
-          await axios.post(`${API_BASE}/create`, { title: form.name, status: isStatusActive, order: Number(form.order) });
-          // Trigger refetch to load the newly created item with its real slug and id from backend
-          setRefreshTrigger(prev => prev + 1);
-        } catch (error) {
-          alert(`Failed to create material: ${error.message}`);
-          return; // keep modal open on failure
-        }
-      } else if (modal.mode === "edit") {
-        try {
-          await axios.put(`${API_BASE}/update/${form.id}`, { title: form.name, status: isStatusActive, order: Number(form.order) })
-          setRefreshTrigger(prev => prev + 1);
-        } catch (error) {
-          alert(`Failed to create material: ${error.message}`);
+      setModalErrors({});
+      const payload = { title: form.name, status: isStatusActive, order: Number(form.order) };
+
+      try {
+        const res = modal.mode === "create"
+          ? await axios.post(`${API_BASE}/create`, payload)
+          : await axios.put(`${API_BASE}/update/${form.id}`, payload);
+
+        if (!isApiSuccess(res)) {
+          const fieldErrs = getFieldErrors(res);
+          if (Object.keys(fieldErrs).length > 0) {
+            setModalErrors(fieldErrs);
+          } else {
+            showToast(getApiError(res), "error");
+          }
           return;
         }
+
+        showToast(getApiSuccess(res, modal.mode === "create" ? "Material created successfully" : "Material updated successfully"), "success");
+        setRefreshTrigger(prev => prev + 1);
+        setModal(null);
+      } catch (error) {
+        const fieldErrs = getFieldErrors(error);
+        if (Object.keys(fieldErrs).length > 0) {
+          setModalErrors(fieldErrs);
+        } else {
+          showToast(getApiError(error), "error");
+        }
       }
-      setModal(null);
     };
 
     
@@ -241,35 +278,59 @@
     };
 
     const handleBulkChangeStatus = async () => {
-      // console.log('API_BASE:', API_BASE);
-      // console.log('Full URL:', `${API_BASE}/changeStatus`);
       try {
-        await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) })
-        setSelectedIds(new Set())
-        setRefreshTrigger(prev => prev + 1)
+        const res = await axios.put(`${API_BASE}/changeStatus`, { ids: Array.from(selectedIds) });
+        if (!isApiSuccess(res)) {
+          showToast(getApiError(res), "error");
+          return;
+        }
+        showToast(getApiSuccess(res, "Status updated successfully"), "success");
+        setSelectedIds(new Set());
+        setRefreshTrigger(prev => prev + 1);
       } catch (error) {
-        alert(`Status update failed: ${error.message}`);
+        showToast(getApiError(error), "error");
       }
-    }
+    };
     // Single-row: toggle status
     const handleRowChangeStatus = async (item) => {
       try {
-        await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+        const res = await axios.put(`${API_BASE}/changeStatus`, { ids: [item.id] });
+        if (!isApiSuccess(res)) {
+          showToast(getApiError(res), "error");
+          return;
+        }
+        showToast(getApiSuccess(res, "Status updated successfully"), "success");
         setRefreshTrigger(prev => prev + 1);
       } catch (error) {
-        alert(`Status toggle failed: ${error.message}`);
+        showToast(getApiError(error), "error");
       }
     };
 
     // Unified delete — works for single row or bulk selection
     const confirmDelete = async () => {
+      const isBulk = pendingDelete.ids.length > 1;
       try {
-        await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+        const res = await axios.delete(`${API_BASE}/delete`, { data: { ids: pendingDelete.ids } });
+        if (!isApiSuccess(res)) {
+          showToast(getApiError(res), "error");
+          setPendingDelete(null);
+          if (isBulk) {
+            setSelectedIds(new Set());
+            setRefreshTrigger(prev => prev + 1);
+          }
+          return;
+        }
+        showToast(getApiSuccess(res, "Material deleted successfully"), "success");
         setSelectedIds(new Set());
         setPendingDelete(null);
         setRefreshTrigger(prev => prev + 1);
       } catch (error) {
-        alert(`Delete failed: ${error.message}`);
+        showToast(getApiError(error), "error");
+        setPendingDelete(null);
+        if (isBulk) {
+          setSelectedIds(new Set());
+          setRefreshTrigger(prev => prev + 1);
+        }
       }
     };
 
@@ -287,7 +348,10 @@
             <Input
               placeholder="Search materials…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               className="pl-8 h-8 text-xs"
             />
           </div>
@@ -338,9 +402,10 @@
           </div>
         )}
 
-        {/* Table */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-auto flex-1 min-h-0">
-          <table className="w-full text-sm">
+        {/* Table Card */}
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="overflow-auto flex-1 min-h-0">
+            <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/60">
                 {/* ── Select-all checkbox — TODO: wire checked/onChange to your selectAll state/handler ── */}
@@ -432,12 +497,23 @@
           </table>
         </div>
 
+        {/* Pagination */}
+        <CatalogPagination
+          page={page}
+          totalPages={totalPages}
+          totalRecords={totalRecords}
+          limit={PAGE_LIMIT}
+          onPageChange={setPage}
+        />
+      </div>
+
         {modal && (
           <MaterialModal
             mode={modal.mode}
             item={modal.item}
+            serverErrors={modalErrors}
             onSave={handleSave}
-            onClose={() => setModal(null)}
+            onClose={() => { setModal(null); setModalErrors({}); }}
           />
         )}
 
@@ -448,6 +524,8 @@
             onCancel={() => setPendingDelete(null)}
           />
         )}
+
+        <AdminToast toast={toast} onClose={() => setToast(null)} />
       </div>
     );
   }
