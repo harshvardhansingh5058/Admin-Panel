@@ -1,526 +1,317 @@
 'use client'
 
-import React, { useState, useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import axios from "axios";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faUserShield,
   faUsers,
   faUserCheck,
   faUserXmark,
-  faShieldHalved,
-  faCheck,
-  faXmark,
-  faBagShopping,
+  faPhone,
 } from "@fortawesome/free-solid-svg-icons";
-import { initialAdminsData, initialCustomersData } from "../data/usersData";
+import { getToken } from "@/lib/adminApi";
+import { getApiError, getApiSuccess, isApiSuccess } from "@/lib/apiError";
+import AdminToast from "../shared/AdminToast";
 import UsersTable from "./UsersTable";
-import EditUserModal from "./EditUserModal";
-import DeleteConfirm from "./DeleteConfirm";
+
+const USERS_API = process.env.NEXT_PUBLIC_USER_API_BASE || "http://localhost:8000/api/admin/users";
+
+function authHeaders() {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export default function UserManagementPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+  const [refresh, setRefresh] = useState(0);
 
-  // Tab: 'admins' | 'users'
-  const tabParam = searchParams.get("tab");
-  const [activeTab, setActiveTab] = useState(tabParam === "users" ? "users" : "admins");
+  // Filters & Pagination
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
 
-  // Accounts state with localStorage persistence
-  const [admins, setAdmins] = useState(initialAdminsData);
-  const [customers, setCustomers] = useState(initialCustomersData);
+  // Selection & Action states
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [togglingIds, setTogglingIds] = useState(new Set());
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
-  // Filters & Pagination for Admins
-  const [adminSearch, setAdminSearch] = useState("");
-  const [adminRoleFilter, setAdminRoleFilter] = useState("All");
-  const [adminStatusFilter, setAdminStatusFilter] = useState("All");
-  const [adminPage, setAdminPage] = useState(1);
-  const [adminPerPage, setAdminPerPage] = useState(10);
-  const [adminSelectedIds, setAdminSelectedIds] = useState(new Set());
+  // Toast state
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  // Filters & Pagination for Users / Customers
-  const [userSearch, setUserSearch] = useState("");
-  const [userTierFilter, setUserTierFilter] = useState("All");
-  const [userStatusFilter, setUserStatusFilter] = useState("All");
-  const [userPage, setUserPage] = useState(1);
-  const [userPerPage, setUserPerPage] = useState(10);
-  const [userSelectedIds, setUserSelectedIds] = useState(new Set());
-
-  // Modal states
-  const [modalState, setModalState] = useState({ isOpen: false, mode: "add", tab: "admins", account: null });
-  const [deleteTarget, setDeleteTarget] = useState(null); // { id, name, bulk, count, tab }
-  const [feedback, setFeedback] = useState(null);
-
-  // Sync tab from URL
-  useEffect(() => {
-    if (tabParam === "users" || tabParam === "admins") {
-      setActiveTab(tabParam);
-    }
-  }, [tabParam]);
-
-  // Load from localStorage on mount
-  useEffect(() => {
-    try {
-      const savedAdmins = localStorage.getItem("admin_users_management_admins_v2");
-      if (savedAdmins) {
-        setAdmins(JSON.parse(savedAdmins));
-      } else {
-        localStorage.setItem("admin_users_management_admins_v2", JSON.stringify(initialAdminsData));
-      }
-
-      const savedCustomers = localStorage.getItem("admin_users_management_users_v2");
-      if (savedCustomers) {
-        setCustomers(JSON.parse(savedCustomers));
-      } else {
-        localStorage.setItem("admin_users_management_users_v2", JSON.stringify(initialCustomersData));
-      }
-    } catch {}
+  const showToast = useCallback((msg, type = "success") => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ msg, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // Save changes helper
-  const saveAdminsToStorage = (updated) => {
-    setAdmins(updated);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Debounce search input to avoid excessive requests
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Fetch customers from POST /api/admin/users/view
+  const fetchCustomers = useCallback(async () => {
     try {
-      localStorage.setItem("admin_users_management_admins_v2", JSON.stringify(updated));
-    } catch {}
-  };
+      setLoading(true);
+      setApiError(null);
 
-  const saveCustomersToStorage = (updated) => {
-    setCustomers(updated);
-    try {
-      localStorage.setItem("admin_users_management_users_v2", JSON.stringify(updated));
-    } catch {}
-  };
+      const body = { page, limit: perPage };
+      if (debouncedSearch.trim()) {
+        body.search = debouncedSearch.trim();
+      }
+      if (statusFilter === "Active") {
+        body.status = true;
+      } else if (statusFilter === "Inactive") {
+        body.status = false;
+      }
 
-  const showToast = (message) => {
-    setFeedback({ type: "success", message });
-    setTimeout(() => setFeedback(null), 3500);
-  };
+      const res = await axios.post(`${USERS_API}/view`, body, { headers: authHeaders() });
+      const raw = res.data?._data ?? [];
+      const pag = res.data?._paginate;
 
-  // Tab switch
-  const handleTabChange = (tabKey) => {
-    setActiveTab(tabKey);
-    router.replace(`/admin-panel/user-management?tab=${tabKey}`);
-  };
+      const rows = (Array.isArray(raw) ? raw : []).map((u) => {
+        const isActive = u.status === true || u.status === "true" || u.status === "Active";
+        const addresses = Array.isArray(u.address) ? u.address : [];
+        const firstAddr = addresses.length > 0 ? addresses[0] : null;
+        const location = firstAddr
+          ? [firstAddr.city, firstAddr.state].filter(Boolean).join(", ") || firstAddr.line1 || "Saved address"
+          : "No address";
 
-  // ── Admins Filtering & Slicing ───────────────────────────────────────────
-  const filteredAdmins = admins.filter((a) => {
-    const q = adminSearch.toLowerCase();
-    const matchSearch =
-      a.name.toLowerCase().includes(q) ||
-      a.email.toLowerCase().includes(q) ||
-      a.id.toLowerCase().includes(q) ||
-      (a.phone && a.phone.toLowerCase().includes(q));
-    const matchRole = adminRoleFilter === "All" || a.role === adminRoleFilter;
-    const matchStatus = adminStatusFilter === "All" || a.status === adminStatusFilter;
-    return matchSearch && matchRole && matchStatus;
-  });
+        return {
+          id: String(u._id ?? u.id ?? ""),
+          name: u.name ?? "Unnamed User",
+          email: u.email ?? "",
+          phone: u.phone ?? "",
+          avatar: u.avatar ?? "",
+          role: u.role ?? "user",
+          location,
+          addressCount: addresses.length,
+          status: isActive ? "Active" : "Inactive",
+          joinDate: u.createdAt
+            ? new Date(u.createdAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })
+            : "—",
+        };
+      });
 
-  const paginatedAdmins = filteredAdmins.slice(
-    (adminPage - 1) * adminPerPage,
-    adminPage * adminPerPage
-  );
+      const total = typeof pag?.total_records === "number" ? pag.total_records : rows.length;
+      const pages = Math.max(1, pag?.total_page ?? Math.ceil(total / perPage));
 
-  // ── Customers Filtering & Slicing ────────────────────────────────────────
-  const filteredCustomers = customers.filter((c) => {
-    const q = userSearch.toLowerCase();
-    const matchSearch =
-      c.name.toLowerCase().includes(q) ||
-      c.email.toLowerCase().includes(q) ||
-      c.id.toLowerCase().includes(q) ||
-      (c.phone && c.phone.toLowerCase().includes(q));
-    const matchTier = userTierFilter === "All" || c.customerType === userTierFilter;
-    const matchStatus = userStatusFilter === "All" || c.status === userStatusFilter;
-    return matchSearch && matchTier && matchStatus;
-  });
+      setCustomers(rows);
+      setTotalRecords(total);
+      setTotalPages(pages);
+      setSelectedIds(new Set());
+    } catch (err) {
+      setApiError(getApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, perPage, debouncedSearch, statusFilter, refresh]);
 
-  const paginatedCustomers = filteredCustomers.slice(
-    (userPage - 1) * userPerPage,
-    userPage * userPerPage
-  );
+  useEffect(() => {
+    fetchCustomers();
+  }, [fetchCustomers]);
 
-  // ── Metric Stats ─────────────────────────────────────────────────────────
-  const adminStats = {
-    total: admins.length,
-    active: admins.filter((a) => a.status === "Active").length,
-    superOrManagers: admins.filter((a) => a.role === "Super Admin" || a.role === "Manager").length,
-    inactive: admins.filter((a) => a.status !== "Active").length,
-  };
-
+  // Metric Stats
   const customerStats = {
-    total: customers.length,
+    total: totalRecords,
     active: customers.filter((c) => c.status === "Active").length,
-    verified: customers.filter((c) => c.verified).length,
-    suspendedOrInactive: customers.filter((c) => c.status !== "Active").length,
+    withPhone: customers.filter((c) => Boolean(c.phone)).length,
+    inactive: customers.filter((c) => c.status !== "Active").length,
   };
 
-  // ── Action Handlers ──────────────────────────────────────────────────────
-  const handleToggleStatus = (account) => {
-    const newStatus = account.status === "Active" ? "Inactive" : "Active";
-    if (activeTab === "admins") {
-      const updated = admins.map((a) => (a.id === account.id ? { ...a, status: newStatus } : a));
-      saveAdminsToStorage(updated);
-      showToast(`Status updated for ${account.name} (${newStatus})`);
-    } else {
-      const updated = customers.map((c) => (c.id === account.id ? { ...c, status: newStatus } : c));
-      saveCustomersToStorage(updated);
-      showToast(`Status updated for ${account.name} (${newStatus})`);
-    }
-  };
-
-  const handleBulkChangeStatus = () => {
-    if (activeTab === "admins") {
-      const ids = adminSelectedIds;
-      const updated = admins.map((a) =>
-        ids.has(a.id) ? { ...a, status: a.status === "Active" ? "Inactive" : "Active" } : a
+  // Single status toggle -> PUT /api/admin/users/changeStatus
+  const handleToggleStatus = async (account) => {
+    if (!account?.id) return;
+    setTogglingIds((prev) => new Set(prev).add(account.id));
+    try {
+      const res = await axios.put(
+        `${USERS_API}/changeStatus`,
+        { ids: [account.id] },
+        { headers: authHeaders() }
       );
-      saveAdminsToStorage(updated);
-      showToast(`Updated status for ${ids.size} administrator(s)`);
-      setAdminSelectedIds(new Set());
-    } else {
-      const ids = userSelectedIds;
-      const updated = customers.map((c) =>
-        ids.has(c.id) ? { ...c, status: c.status === "Active" ? "Inactive" : "Active" } : c
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, `Status updated for ${account.name}`), "success");
+      setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+    } finally {
+      setTogglingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(account.id);
+        return next;
+      });
+    }
+  };
+
+  // Bulk status toggle -> PUT /api/admin/users/changeStatus
+  const handleBulkChangeStatus = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkUpdating(true);
+    try {
+      const res = await axios.put(
+        `${USERS_API}/changeStatus`,
+        { ids },
+        { headers: authHeaders() }
       );
-      saveCustomersToStorage(updated);
-      showToast(`Updated status for ${ids.size} user(s)`);
-      setUserSelectedIds(new Set());
+      if (!isApiSuccess(res)) {
+        showToast(getApiError(res), "error");
+        return;
+      }
+      showToast(getApiSuccess(res, `Updated status for ${ids.length} customer(s)`), "success");
+      setSelectedIds(new Set());
+      setRefresh((n) => n + 1);
+    } catch (err) {
+      showToast(getApiError(err), "error");
+    } finally {
+      setBulkUpdating(false);
     }
-  };
-
-  const handleSaveModal = (formData) => {
-    if (activeTab === "admins") {
-      if (modalState.mode === "add") {
-        const newAcc = { ...formData, id: `ADM-${Date.now().toString().slice(-4)}` };
-        const updated = [newAcc, ...admins];
-        saveAdminsToStorage(updated);
-        showToast(`Administrator "${newAcc.name}" created successfully`);
-      } else {
-        const updated = admins.map((a) => (a.id === formData.id ? formData : a));
-        saveAdminsToStorage(updated);
-        showToast(`Administrator "${formData.name}" updated successfully`);
-      }
-    } else {
-      if (modalState.mode === "add") {
-        const newAcc = { ...formData, id: `USR-${Date.now().toString().slice(-4)}` };
-        const updated = [newAcc, ...customers];
-        saveCustomersToStorage(updated);
-        showToast(`User "${newAcc.name}" created successfully`);
-      } else {
-        const updated = customers.map((c) => (c.id === formData.id ? formData : c));
-        saveCustomersToStorage(updated);
-        showToast(`User "${formData.name}" updated successfully`);
-      }
-    }
-    setModalState({ isOpen: false, mode: "add", tab: activeTab, account: null });
-  };
-
-  const handleConfirmDelete = () => {
-    if (!deleteTarget) return;
-
-    if (deleteTarget.tab === "admins") {
-      if (deleteTarget.bulk) {
-        const ids = adminSelectedIds;
-        const updated = admins.filter((a) => !ids.has(a.id));
-        saveAdminsToStorage(updated);
-        setAdminSelectedIds(new Set());
-        showToast(`Deleted ${ids.size} administrator(s)`);
-      } else {
-        const updated = admins.filter((a) => a.id !== deleteTarget.id);
-        saveAdminsToStorage(updated);
-        showToast(`Deleted administrator "${deleteTarget.name}"`);
-      }
-    } else {
-      if (deleteTarget.bulk) {
-        const ids = userSelectedIds;
-        const updated = customers.filter((c) => !ids.has(c.id));
-        saveCustomersToStorage(updated);
-        setUserSelectedIds(new Set());
-        showToast(`Deleted ${ids.size} user(s)`);
-      } else {
-        const updated = customers.filter((c) => c.id !== deleteTarget.id);
-        saveCustomersToStorage(updated);
-        showToast(`Deleted user "${deleteTarget.name}"`);
-      }
-    }
-    setDeleteTarget(null);
   };
 
   // Selection toggles
   const handleToggleSelectAll = () => {
-    if (activeTab === "admins") {
-      const allSelected = paginatedAdmins.length > 0 && paginatedAdmins.every((a) => adminSelectedIds.has(a.id));
-      const next = new Set(adminSelectedIds);
-      if (allSelected) {
-        paginatedAdmins.forEach((a) => next.delete(a.id));
-      } else {
-        paginatedAdmins.forEach((a) => next.add(a.id));
-      }
-      setAdminSelectedIds(next);
+    const allSelected = customers.length > 0 && customers.every((c) => selectedIds.has(c.id));
+    const next = new Set(selectedIds);
+    if (allSelected) {
+      customers.forEach((c) => next.delete(c.id));
     } else {
-      const allSelected = paginatedCustomers.length > 0 && paginatedCustomers.every((c) => userSelectedIds.has(c.id));
-      const next = new Set(userSelectedIds);
-      if (allSelected) {
-        paginatedCustomers.forEach((c) => next.delete(c.id));
-      } else {
-        paginatedCustomers.forEach((c) => next.add(c.id));
-      }
-      setUserSelectedIds(next);
+      customers.forEach((c) => next.add(c.id));
     }
+    setSelectedIds(next);
   };
 
   const handleToggleSelectRow = (id) => {
-    if (activeTab === "admins") {
-      const next = new Set(adminSelectedIds);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      setAdminSelectedIds(next);
-    } else {
-      const next = new Set(userSelectedIds);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      setUserSelectedIds(next);
-    }
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedIds(next);
   };
-
-  const isAdminsTab = activeTab === "admins";
 
   return (
     <div className="space-y-6">
       {/* ── Breadcrumb & Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Users Management</h1>
+          <h1 className="text-2xl font-bold text-gray-800">Customers Management</h1>
           <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
             <span className="text-emerald-600 font-medium">Dashboard</span>
             <span className="text-gray-400">/</span>
             <span className="text-gray-500">Users Management</span>
+            <span className="text-gray-400">/</span>
+            <span className="text-gray-500">Customers</span>
           </div>
         </div>
 
-        {/* ── Top Tab Switcher: Admins vs Users ── */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-1.5 flex items-center gap-1.5 w-fit">
-          <button
-            type="button"
-            onClick={() => handleTabChange("admins")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              isAdminsTab
-                ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
-                : "text-gray-600 hover:text-gray-800 hover:bg-gray-100/60"
-            }`}
-          >
-            <FontAwesomeIcon icon={faUserShield} className="text-xs" />
-            <span>Administrators & Staff</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                isAdminsTab ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {admins.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange("users")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              !isAdminsTab
-                ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
-                : "text-gray-600 hover:text-gray-800 hover:bg-gray-100/60"
-            }`}
-          >
-            <FontAwesomeIcon icon={faUsers} className="text-xs" />
-            <span>Users & Customers</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                !isAdminsTab ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {customers.length}
-            </span>
-          </button>
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-2 flex items-center gap-2 w-fit">
+          <FontAwesomeIcon icon={faUsers} className="text-xs text-emerald-600" />
+          <span className="text-xs font-semibold text-gray-800">Customers</span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {totalRecords}
+          </span>
         </div>
       </div>
 
-      {/* ── Feedback Notification Toast ── */}
-      {feedback && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-lg text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <FontAwesomeIcon icon={faCheck} className="text-sm" />
-            <span>{feedback.message}</span>
-          </div>
-          <button onClick={() => setFeedback(null)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
-            <FontAwesomeIcon icon={faXmark} />
-          </button>
-        </div>
-      )}
-
-      {/* ── 4 KPI Stats Metric Cards for the Active View ── */}
+      {/* ── 4 KPI Stats Metric Cards ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {isAdminsTab ? (
-          <>
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faUserShield} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Total Staff</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{adminStats.total}</p>
-                <p className="text-[10px] text-indigo-600 mt-0.5">Assigned roles</p>
-              </div>
-            </div>
+        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+            <FontAwesomeIcon icon={faUsers} />
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Total Customers</p>
+            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.total}</p>
+            <p className="text-[10px] text-emerald-600 mt-0.5">Matching filter</p>
+          </div>
+        </div>
 
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faUserCheck} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Active Staff</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{adminStats.active}</p>
-                <p className="text-[10px] text-emerald-600 mt-0.5">Authorized logins</p>
-              </div>
-            </div>
+        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+            <FontAwesomeIcon icon={faUserCheck} />
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Active (Page)</p>
+            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.active}</p>
+            <p className="text-[10px] text-emerald-600 mt-0.5">Ready to order</p>
+          </div>
+        </div>
 
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faShieldHalved} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Super & Managers</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{adminStats.superOrManagers}</p>
-                <p className="text-[10px] text-purple-600 mt-0.5">Elevated privileges</p>
-              </div>
-            </div>
+        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+            <FontAwesomeIcon icon={faPhone} />
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">With Phone (Page)</p>
+            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.withPhone}</p>
+            <p className="text-[10px] text-amber-600 mt-0.5">Contact number added</p>
+          </div>
+        </div>
 
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-gray-50 text-gray-500 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faUserXmark} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Inactive Staff</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{adminStats.inactive}</p>
-                <p className="text-[10px] text-gray-400 mt-0.5">Deactivated access</p>
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faUsers} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Total Users</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.total}</p>
-                <p className="text-[10px] text-emerald-600 mt-0.5">Registered customers</p>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faUserCheck} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Active Users</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.active}</p>
-                <p className="text-[10px] text-emerald-600 mt-0.5">Ready to order</p>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faBagShopping} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Verified Accounts</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.verified}</p>
-                <p className="text-[10px] text-amber-600 mt-0.5">Verified profile</p>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-red-50 text-red-500 flex items-center justify-center text-lg shrink-0">
-                <FontAwesomeIcon icon={faUserXmark} />
-              </div>
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Suspended / Inactive</p>
-                <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.suspendedOrInactive}</p>
-                <p className="text-[10px] text-red-500 mt-0.5">Restricted users</p>
-              </div>
-            </div>
-          </>
-        )}
+        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-red-50 text-red-500 flex items-center justify-center text-lg shrink-0">
+            <FontAwesomeIcon icon={faUserXmark} />
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Inactive (Page)</p>
+            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.inactive}</p>
+            <p className="text-[10px] text-red-500 mt-0.5">Restricted access</p>
+          </div>
+        </div>
       </div>
 
-      {/* ── Table Section ── */}
-      {isAdminsTab ? (
-        <UsersTable
-          tab="admins"
-          accounts={paginatedAdmins}
-          totalCount={filteredAdmins.length}
-          search={adminSearch}
-          roleOrTierFilter={adminRoleFilter}
-          statusFilter={adminStatusFilter}
-          perPage={adminPerPage}
-          page={adminPage}
-          selectedIds={adminSelectedIds}
-          onSearchChange={(v) => { setAdminSearch(v); setAdminPage(1); }}
-          onRoleOrTierChange={(v) => { setAdminRoleFilter(v); setAdminPage(1); }}
-          onStatusChange={(v) => { setAdminStatusFilter(v); setAdminPage(1); }}
-          onPerPageChange={(v) => { setAdminPerPage(v); setAdminPage(1); }}
-          onPageChange={setAdminPage}
-          onToggleSelectAll={handleToggleSelectAll}
-          onToggleSelectRow={handleToggleSelectRow}
-          onToggleStatus={handleToggleStatus}
-          onBulkChangeStatus={handleBulkChangeStatus}
-          onBulkDelete={() => setDeleteTarget({ bulk: true, count: adminSelectedIds.size, tab: "admins" })}
-          onAddNew={() => setModalState({ isOpen: true, mode: "add", tab: "admins", account: null })}
-          onEdit={(acc) => setModalState({ isOpen: true, mode: "edit", tab: "admins", account: acc })}
-          onDelete={(acc) => setDeleteTarget({ id: acc.id, name: acc.name, bulk: false, tab: "admins" })}
-        />
-      ) : (
-        <UsersTable
-          tab="users"
-          accounts={paginatedCustomers}
-          totalCount={filteredCustomers.length}
-          search={userSearch}
-          roleOrTierFilter={userTierFilter}
-          statusFilter={userStatusFilter}
-          perPage={userPerPage}
-          page={userPage}
-          selectedIds={userSelectedIds}
-          onSearchChange={(v) => { setUserSearch(v); setUserPage(1); }}
-          onRoleOrTierChange={(v) => { setUserTierFilter(v); setUserPage(1); }}
-          onStatusChange={(v) => { setUserStatusFilter(v); setUserPage(1); }}
-          onPerPageChange={(v) => { setUserPerPage(v); setUserPage(1); }}
-          onPageChange={setUserPage}
-          onToggleSelectAll={handleToggleSelectAll}
-          onToggleSelectRow={handleToggleSelectRow}
-          onToggleStatus={handleToggleStatus}
-          onBulkChangeStatus={handleBulkChangeStatus}
-          onBulkDelete={() => setDeleteTarget({ bulk: true, count: userSelectedIds.size, tab: "users" })}
-          onAddNew={() => setModalState({ isOpen: true, mode: "add", tab: "users", account: null })}
-          onEdit={(acc) => setModalState({ isOpen: true, mode: "edit", tab: "users", account: acc })}
-          onDelete={(acc) => setDeleteTarget({ id: acc.id, name: acc.name, bulk: false, tab: "users" })}
-        />
-      )}
-
-      {/* ── Add / Edit Modal ── */}
-      <EditUserModal
-        isOpen={modalState.isOpen}
-        mode={modalState.mode}
-        tab={modalState.tab}
-        account={modalState.account}
-        onSave={handleSaveModal}
-        onClose={() => setModalState({ isOpen: false, mode: "add", tab: activeTab, account: null })}
+      {/* ── Customers Table Section ── */}
+      <UsersTable
+        tab="users"
+        accounts={customers}
+        totalCount={totalRecords}
+        totalPages={totalPages}
+        search={search}
+        statusFilter={statusFilter}
+        perPage={perPage}
+        page={page}
+        selectedIds={selectedIds}
+        loading={loading}
+        error={apiError}
+        onRetry={() => setRefresh((n) => n + 1)}
+        togglingIds={togglingIds}
+        bulkUpdating={bulkUpdating}
+        hideAdd
+        hideEditDelete
+        hideTierFilter
+        onSearchChange={(v) => { setSearch(v); setPage(1); }}
+        onStatusChange={(v) => { setStatusFilter(v); setPage(1); }}
+        onPerPageChange={(v) => { setPerPage(v); setPage(1); }}
+        onPageChange={setPage}
+        onToggleSelectAll={handleToggleSelectAll}
+        onToggleSelectRow={handleToggleSelectRow}
+        onToggleStatus={handleToggleStatus}
+        onBulkChangeStatus={handleBulkChangeStatus}
       />
 
-      {/* ── Delete Confirmation Modal ── */}
-      <DeleteConfirm
-        target={deleteTarget}
-        onConfirm={handleConfirmDelete}
-        onCancel={() => setDeleteTarget(null)}
-      />
+      {/* ── Toast Notification ── */}
+      <AdminToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

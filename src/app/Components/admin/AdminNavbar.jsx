@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { faBars } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -25,7 +25,7 @@ export default function AdminNavbar({ onToggleSidebar }) {
   const [admin, setAdmin] = useState({ name: '', profileImage: '' })
   const { isDark, toggleTheme } = useTheme()
 
-  useEffect(() => {
+  const fetchProfile = useCallback(() => {
     adminApi.get('/profile')
       .then(res => {
         const baseUrl = res.data?._baseUrl ?? ''
@@ -39,6 +39,25 @@ export default function AdminNavbar({ onToggleSidebar }) {
         console.warn('[AdminNavbar] Profile fetch failed:', getApiError(err))
       })
   }, [])
+
+  useEffect(() => {
+    fetchProfile()
+
+    const handleProfileUpdated = (e) => {
+      const detail = e?.detail
+      if (detail && (detail.profileImage !== undefined || detail.name !== undefined)) {
+        setAdmin((prev) => ({
+          name: detail.name ?? prev.name,
+          profileImage: detail.profileImage ?? prev.profileImage,
+        }))
+      } else {
+        fetchProfile()
+      }
+    }
+
+    window.addEventListener('admin-profile-updated', handleProfileUpdated)
+    return () => window.removeEventListener('admin-profile-updated', handleProfileUpdated)
+  }, [fetchProfile])
 
   const handleLogout = () => {
     clearToken()
@@ -89,7 +108,9 @@ export default function AdminNavbar({ onToggleSidebar }) {
         <DropdownMenu>
           <DropdownMenuTrigger>
             <Avatar className="w-9 h-9 cursor-pointer">
-              {admin.profileImage && <AvatarImage src={admin.profileImage} alt={admin.name} />}
+              {admin.profileImage && (
+                <AvatarImage key={admin.profileImage} src={admin.profileImage} alt={admin.name} />
+              )}
               <AvatarFallback className="bg-indigo-600 text-white font-semibold text-sm">
                 {getInitials(admin.name)}
               </AvatarFallback>

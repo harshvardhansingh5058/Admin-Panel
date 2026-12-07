@@ -184,6 +184,7 @@ export default function AdminProfile() {
       // Sync state with server response — same pattern as BrandsSection
       const baseUrl = res.data?._baseUrl ?? ''
       const updated = res.data?._data || res.data?.data || res.data
+      let fullImgUrl = savedImgPreview.current
       if (updated?.name) {
         setProfile(p => ({
           ...p,
@@ -199,16 +200,29 @@ export default function AdminProfile() {
         }))
         // baseUrl + image path — same as brands: baseUrl + b.image
         if (updated.profileImage) {
-          const fullImgUrl = baseUrl + updated.profileImage
+          fullImgUrl = updated.profileImage.startsWith('http')
+            ? updated.profileImage
+            : baseUrl + updated.profileImage
           setImgPreview(fullImgUrl)
           savedImgPreview.current = fullImgUrl   // update snapshot after save
         }
       }
 
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('admin-profile-updated', {
+          detail: {
+            name: updated?.name || profile.name,
+            profileImage: fullImgUrl,
+          },
+        }))
+      }
+
       showToast(getApiSuccess(res, 'Profile updated successfully!'))
       setIsEditing(false)   // lock fields after successful save
       // Update snapshot
-      savedProfile.current = { ...profile }
+      savedProfile.current = updated?.profileImage
+        ? { ...profile, profileImage: updated.profileImage }
+        : { ...profile }
     } catch (err) {
       const fieldErrs = getFieldErrors(err)
       if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)

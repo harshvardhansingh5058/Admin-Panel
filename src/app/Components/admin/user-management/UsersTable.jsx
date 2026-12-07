@@ -14,10 +14,13 @@ import {
   faShieldHalved,
   faCircleCheck,
   faClock,
+  faLocationDot,
   faBagShopping,
   faUserShield,
   faUser,
-  faFilter,
+  faSpinner,
+  faTriangleExclamation,
+  faArrowRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 
 // ── Badges styling ─────────────────────────────────────────────────────────────
@@ -42,15 +45,24 @@ const statusBadgeStyles = {
 };
 
 export default function UsersTable({
-  tab = "admins",
+  tab = "users",
   accounts,
   totalCount,
+  totalPages: totalPagesProp,
   search,
   roleOrTierFilter,
   statusFilter,
   perPage,
   page,
   selectedIds,
+  loading = false,
+  error = null,
+  onRetry,
+  togglingIds,
+  bulkUpdating = false,
+  hideAdd = false,
+  hideEditDelete = false,
+  hideTierFilter = false,
   onSearchChange,
   onRoleOrTierChange,
   onStatusChange,
@@ -66,12 +78,26 @@ export default function UsersTable({
   onDelete,
 }) {
   const isAdminTab = tab === "admins";
-  const totalPages = Math.max(1, Math.ceil(totalCount / perPage));
+  const totalPages = Math.max(1, totalPagesProp ?? Math.ceil(totalCount / perPage));
   const startItem = totalCount === 0 ? 0 : (page - 1) * perPage + 1;
   const endItem = Math.min(page * perPage, totalCount);
 
   const allSelected = accounts.length > 0 && accounts.every((a) => selectedIds.has(a.id));
   const selectedCount = selectedIds.size;
+  const colSpan = hideEditDelete ? 7 : 8;
+
+  const getPageNumbers = () => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    if (page <= 4) {
+      return [1, 2, 3, 4, 5, "...", totalPages];
+    }
+    if (page >= totalPages - 3) {
+      return [1, "...", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    }
+    return [1, "...", page - 1, page, page + 1, "...", totalPages];
+  };
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 sm:p-6 space-y-4">
@@ -103,7 +129,7 @@ export default function UsersTable({
             />
             <input
               type="text"
-              placeholder={isAdminTab ? "Search admins by name, email, ID..." : "Search users by name, email, phone..."}
+              placeholder={isAdminTab ? "Search admins by name, email, ID..." : "Search customers by name, email, phone..."}
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               className="w-full pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
@@ -111,28 +137,30 @@ export default function UsersTable({
           </div>
 
           {/* Role or Tier Filter */}
-          <select
-            value={roleOrTierFilter}
-            onChange={(e) => onRoleOrTierChange(e.target.value)}
-            className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white cursor-pointer"
-          >
-            <option value="All">{isAdminTab ? "All Roles" : "All Customer Tiers"}</option>
-            {isAdminTab ? (
-              <>
-                <option value="Super Admin">Super Admin</option>
-                <option value="Admin">Admin</option>
-                <option value="Manager">Manager</option>
-                <option value="Editor">Editor</option>
-              </>
-            ) : (
-              <>
-                <option value="VIP Member">VIP Member</option>
-                <option value="Verified Customer">Verified Customer</option>
-                <option value="Regular User">Regular User</option>
-                <option value="Wholesale Client">Wholesale Client</option>
-              </>
-            )}
-          </select>
+          {!hideTierFilter && (
+            <select
+              value={roleOrTierFilter}
+              onChange={(e) => onRoleOrTierChange(e.target.value)}
+              className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white cursor-pointer"
+            >
+              <option value="All">{isAdminTab ? "All Roles" : "All Customer Tiers"}</option>
+              {isAdminTab ? (
+                <>
+                  <option value="Super Admin">Super Admin</option>
+                  <option value="Admin">Admin</option>
+                  <option value="Manager">Manager</option>
+                  <option value="Editor">Editor</option>
+                </>
+              ) : (
+                <>
+                  <option value="VIP Member">VIP Member</option>
+                  <option value="Verified Customer">Verified Customer</option>
+                  <option value="Regular User">Regular User</option>
+                  <option value="Wholesale Client">Wholesale Client</option>
+                </>
+              )}
+            </select>
+          )}
 
           {/* Status Filter */}
           <select
@@ -143,7 +171,7 @@ export default function UsersTable({
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
-            {!isAdminTab && <option value="Suspended">Suspended</option>}
+            {!isAdminTab && !hideTierFilter && <option value="Suspended">Suspended</option>}
           </select>
         </div>
 
@@ -154,268 +182,327 @@ export default function UsersTable({
               <span className="font-semibold text-emerald-800">{selectedCount} selected</span>
               <button
                 type="button"
+                disabled={bulkUpdating}
                 onClick={onBulkChangeStatus}
-                className="text-xs bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded font-medium transition cursor-pointer"
+                className="text-xs bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
               >
-                Change Status
+                {bulkUpdating && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[10px]" />}
+                <span>Change Status</span>
               </button>
-              <button
-                type="button"
-                onClick={onBulkDelete}
-                className="text-xs bg-white hover:bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded font-medium transition cursor-pointer"
-              >
-                Delete
-              </button>
+              {!hideEditDelete && (
+                <button
+                  type="button"
+                  onClick={onBulkDelete}
+                  className="text-xs bg-white hover:bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded font-medium transition cursor-pointer"
+                >
+                  Delete
+                </button>
+              )}
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onAddNew}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-sm shadow-emerald-200 transition cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faPlus} className="text-xs" />
-            <span>{isAdminTab ? "Add Administrator" : "Add New User"}</span>
-          </button>
+          {!hideAdd && (
+            <button
+              type="button"
+              onClick={onAddNew}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-sm shadow-emerald-200 transition cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faPlus} className="text-xs" />
+              <span>{isAdminTab ? "Add Administrator" : "Add New User"}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* ── Table ── */}
-      <div className="overflow-x-auto rounded-lg border border-gray-100">
-        <table className="w-full text-xs text-left">
-          {/* Green Table Header */}
-          <thead className="bg-emerald-600 text-white text-[11px] uppercase tracking-wider font-semibold select-none">
-            <tr>
-              <th className="py-3 px-4 w-10 text-center">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  onChange={onToggleSelectAll}
-                  className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-400 w-3.5 h-3.5 cursor-pointer accent-emerald-500"
-                />
-              </th>
-              <th className="py-3 px-4">{isAdminTab ? "Administrator" : "Customer / User"}</th>
-              <th className="py-3 px-4">Contact Info</th>
-              <th className="py-3 px-4">{isAdminTab ? "Role & Department" : "Customer Tier"}</th>
-              <th className="py-3 px-4">{isAdminTab ? "Permissions" : "Orders & Activity"}</th>
-              <th className="py-3 px-4 text-center">Status</th>
-              <th className="py-3 px-4">{isAdminTab ? "Last Active" : "Joined Date"}</th>
-              <th className="py-3 px-4 text-center">Action</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-gray-100 bg-white">
-            {accounts.length === 0 ? (
+      {/* ── Table / Loading / Error States ── */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-16 gap-3 border border-gray-100 rounded-lg">
+          <FontAwesomeIcon icon={faSpinner} className="animate-spin text-emerald-500 text-2xl" />
+          <p className="text-xs text-gray-400">Loading customers…</p>
+        </div>
+      ) : error ? (
+        <div className="flex flex-col items-center justify-center py-16 gap-3 border border-gray-100 rounded-lg">
+          <div className="w-10 h-10 rounded-full bg-red-50 text-red-400 flex items-center justify-center">
+            <FontAwesomeIcon icon={faTriangleExclamation} />
+          </div>
+          <p className="text-xs text-red-500 font-medium">{error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px]" />
+              <span>Retry</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-gray-100">
+          <table className="w-full text-xs text-left">
+            {/* Green Table Header */}
+            <thead className="bg-emerald-600 text-white text-[11px] uppercase tracking-wider font-semibold select-none">
               <tr>
-                <td colSpan={8} className="py-12 text-center text-gray-400 text-xs">
-                  <div className="flex flex-col items-center gap-2">
-                    <FontAwesomeIcon icon={isAdminTab ? faUserShield : faUser} className="text-2xl text-gray-300" />
-                    <p className="font-medium text-gray-500">No {isAdminTab ? "administrators" : "users"} found</p>
-                    <p className="text-[11px] text-gray-400">Try adjusting your search query or active filter settings.</p>
-                  </div>
-                </td>
+                <th className="py-3 px-4 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={onToggleSelectAll}
+                    className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-400 w-3.5 h-3.5 cursor-pointer accent-emerald-500"
+                  />
+                </th>
+                <th className="py-3 px-4">{isAdminTab ? "Administrator" : "Customer / User"}</th>
+                <th className="py-3 px-4">Contact Info</th>
+                <th className="py-3 px-4">{isAdminTab ? "Role & Department" : hideTierFilter ? "Role" : "Customer Tier"}</th>
+                <th className="py-3 px-4">{isAdminTab ? "Permissions" : hideTierFilter ? "Address" : "Orders & Activity"}</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4">{isAdminTab ? "Last Active" : "Joined Date"}</th>
+                {!hideEditDelete && <th className="py-3 px-4 text-center">Action</th>}
               </tr>
-            ) : (
-              accounts.map((account) => {
-                const isSelected = selectedIds.has(account.id);
-                return (
-                  <tr
-                    key={account.id}
-                    className={`hover:bg-emerald-50/20 transition-colors ${isSelected ? "bg-emerald-50/30" : ""}`}
-                  >
-                    {/* Checkbox */}
-                    <td className="py-3.5 px-4 text-center">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => onToggleSelectRow(account.id)}
-                        className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 cursor-pointer"
-                      />
-                    </td>
+            </thead>
 
-                    {/* Account Avatar + Name + ID */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
-                            isAdminTab ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"
-                          }`}
-                        >
-                          {account.name?.[0]?.toUpperCase() || "U"}
-                        </div>
-                        <div>
-                          <div className="font-semibold text-gray-800 flex items-center gap-1.5">
-                            <span>{account.name}</span>
-                            {!isAdminTab && account.verified && (
-                              <FontAwesomeIcon
-                                icon={faCircleCheck}
-                                className="text-emerald-500 text-[11px]"
-                                title="Verified Account"
-                              />
-                            )}
-                          </div>
-                          <span className="text-[10px] font-mono text-gray-400">{account.id}</span>
-                        </div>
-                      </div>
-                    </td>
+            <tbody className="divide-y divide-gray-100 bg-white">
+              {accounts.length === 0 ? (
+                <tr>
+                  <td colSpan={colSpan} className="py-12 text-center text-gray-400 text-xs">
+                    <div className="flex flex-col items-center gap-2">
+                      <FontAwesomeIcon icon={isAdminTab ? faUserShield : faUser} className="text-2xl text-gray-300" />
+                      <p className="font-medium text-gray-500">No {isAdminTab ? "administrators" : "customers"} found</p>
+                      <p className="text-[11px] text-gray-400">Try adjusting your search query or active filter settings.</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                accounts.map((account) => {
+                  const isSelected = selectedIds.has(account.id);
+                  const isToggling = togglingIds ? togglingIds.has(account.id) : false;
+                  return (
+                    <tr
+                      key={account.id}
+                      className={`hover:bg-emerald-50/20 transition-colors ${isSelected ? "bg-emerald-50/30" : ""}`}
+                    >
+                      {/* Checkbox */}
+                      <td className="py-3.5 px-4 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => onToggleSelectRow(account.id)}
+                          className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 cursor-pointer"
+                        />
+                      </td>
 
-                    {/* Contact Info */}
-                    <td className="py-3.5 px-4">
-                      <div className="space-y-0.5">
-                        <p className="text-gray-700 font-medium">{account.email}</p>
-                        <p className="text-[11px] text-gray-400">{account.phone || "No phone provided"}</p>
-                      </div>
-                    </td>
-
-                    {/* Role / Tier */}
-                    <td className="py-3.5 px-4">
-                      {isAdminTab ? (
-                        <div className="space-y-1">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                              roleBadgeStyles[account.role] || "bg-gray-100 text-gray-700 border-gray-200"
+                      {/* Account Avatar + Name + ID */}
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
+                              isAdminTab ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"
                             }`}
                           >
-                            {account.role}
-                          </span>
-                          <p className="text-[11px] text-gray-400">{account.department || "General"}</p>
+                            {account.name?.[0]?.toUpperCase() || "U"}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-gray-800 flex items-center gap-1.5">
+                              <span>{account.name}</span>
+                              {!isAdminTab && account.verified && (
+                                <FontAwesomeIcon
+                                  icon={faCircleCheck}
+                                  className="text-emerald-500 text-[11px]"
+                                  title="Verified Account"
+                                />
+                              )}
+                            </div>
+                            <span className="text-[10px] font-mono text-gray-400">{account.id}</span>
+                          </div>
                         </div>
-                      ) : (
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                            customerTierBadgeStyles[account.customerType] || "bg-gray-100 text-gray-700 border-gray-200"
-                          }`}
-                        >
-                          {account.customerType || "Regular User"}
-                        </span>
-                      )}
-                    </td>
+                      </td>
 
-                    {/* Permissions OR Orders & Spend */}
-                    <td className="py-3.5 px-4">
-                      {isAdminTab ? (
-                        <div className="flex items-center gap-1.5 text-gray-600">
-                          <FontAwesomeIcon icon={faShieldHalved} className="text-[11px] text-emerald-600" />
-                          <span>{account.permissions || "Read Only"}</span>
-                        </div>
-                      ) : (
+                      {/* Contact Info */}
+                      <td className="py-3.5 px-4">
                         <div className="space-y-0.5">
-                          <p className="text-gray-700 font-medium flex items-center gap-1">
-                            <FontAwesomeIcon icon={faBagShopping} className="text-[10px] text-emerald-600" />
-                            <span>{account.totalOrders ?? 0} Orders</span>
-                          </p>
-                          <p className="text-[11px] text-gray-400">Total: {account.totalSpent || "$0"}</p>
+                          <p className="text-gray-700 font-medium">{account.email}</p>
+                          <p className="text-[11px] text-gray-400">{account.phone || "No phone provided"}</p>
                         </div>
+                      </td>
+
+                      {/* Role / Tier */}
+                      <td className="py-3.5 px-4">
+                        {isAdminTab ? (
+                          <div className="space-y-1">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                roleBadgeStyles[account.role] || "bg-gray-100 text-gray-700 border-gray-200"
+                              }`}
+                            >
+                              {account.role}
+                            </span>
+                            <p className="text-[11px] text-gray-400">{account.department || "General"}</p>
+                          </div>
+                        ) : hideTierFilter ? (
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 capitalize">
+                            {account.role || "user"}
+                          </span>
+                        ) : (
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              customerTierBadgeStyles[account.customerType] || "bg-gray-100 text-gray-700 border-gray-200"
+                            }`}
+                          >
+                            {account.customerType || "Regular User"}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Permissions OR Address / Orders */}
+                      <td className="py-3.5 px-4">
+                        {isAdminTab ? (
+                          <div className="flex items-center gap-1.5 text-gray-600">
+                            <FontAwesomeIcon icon={faShieldHalved} className="text-[11px] text-emerald-600" />
+                            <span>{account.permissions || "Read Only"}</span>
+                          </div>
+                        ) : hideTierFilter ? (
+                          <div className="space-y-0.5">
+                            <p className="text-gray-700 font-medium flex items-center gap-1">
+                              <FontAwesomeIcon icon={faLocationDot} className="text-[10px] text-emerald-600" />
+                              <span>{account.location || "No address"}</span>
+                            </p>
+                            {account.addressCount > 0 && (
+                              <p className="text-[11px] text-gray-400">
+                                {account.addressCount} saved address{account.addressCount > 1 ? "es" : ""}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-0.5">
+                            <p className="text-gray-700 font-medium flex items-center gap-1">
+                              <FontAwesomeIcon icon={faBagShopping} className="text-[10px] text-emerald-600" />
+                              <span>{account.totalOrders ?? 0} Orders</span>
+                            </p>
+                            <p className="text-[11px] text-gray-400">Total: {account.totalSpent || "$0"}</p>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Status with Toggle Button */}
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="inline-flex flex-col items-center gap-1">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              statusBadgeStyles[account.status] || "bg-gray-100 text-gray-600 border-gray-200"
+                            }`}
+                          >
+                            {account.status}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => onToggleStatus(account)}
+                            title={`Toggle status to ${account.status === "Active" ? "Inactive" : "Active"}`}
+                            className="text-xs transition hover:scale-110 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isToggling ? (
+                              <FontAwesomeIcon icon={faSpinner} className="animate-spin text-emerald-500 text-sm" />
+                            ) : (
+                              <FontAwesomeIcon
+                                icon={account.status === "Active" ? faToggleOn : faToggleOff}
+                                className={`text-base ${account.status === "Active" ? "text-emerald-500" : "text-gray-300"}`}
+                              />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* Joined Date / Last Active */}
+                      <td className="py-3.5 px-4 text-gray-500 text-[11px]">
+                        <div className="flex items-center gap-1">
+                          <FontAwesomeIcon icon={faClock} className="text-[10px] text-gray-400" />
+                          <span>{isAdminTab ? account.lastLogin || account.joinDate : account.joinDate}</span>
+                        </div>
+                      </td>
+
+                      {/* Action buttons */}
+                      {!hideEditDelete && (
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onEdit(account)}
+                              title="Edit Account"
+                              className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center transition cursor-pointer"
+                            >
+                              <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDelete(account)}
+                              title="Delete Account"
+                              className="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition cursor-pointer"
+                            >
+                              <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                            </button>
+                          </div>
+                        </td>
                       )}
-                    </td>
-
-                    {/* Status with Toggle Button */}
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="inline-flex flex-col items-center gap-1">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                            statusBadgeStyles[account.status] || "bg-gray-100 text-gray-600 border-gray-200"
-                          }`}
-                        >
-                          {account.status}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onToggleStatus(account)}
-                          title={`Toggle status to ${account.status === "Active" ? "Inactive" : "Active"}`}
-                          className="text-xs transition hover:scale-110 cursor-pointer"
-                        >
-                          <FontAwesomeIcon
-                            icon={account.status === "Active" ? faToggleOn : faToggleOff}
-                            className={`text-base ${account.status === "Active" ? "text-emerald-500" : "text-gray-300"}`}
-                          />
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Joined Date / Last Active */}
-                    <td className="py-3.5 px-4 text-gray-500 text-[11px]">
-                      <div className="flex items-center gap-1">
-                        <FontAwesomeIcon icon={faClock} className="text-[10px] text-gray-400" />
-                        <span>{isAdminTab ? account.lastLogin || account.joinDate : account.joinDate}</span>
-                      </div>
-                    </td>
-
-                    {/* Action buttons */}
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onEdit(account)}
-                          title="Edit Account"
-                          className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center transition cursor-pointer"
-                        >
-                          <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDelete(account)}
-                          title="Delete Account"
-                          className="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition cursor-pointer"
-                        >
-                          <FontAwesomeIcon icon={faTrash} className="text-xs" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* ── Pagination ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-500 pt-2 flex-wrap">
-        <div>
-          Showing {startItem} to {endItem} of {totalCount} entries
+      {!loading && !error && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-500 pt-2 flex-wrap">
+          <div>
+            Showing {startItem} to {endItem} of {totalCount} entries
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => onPageChange(page - 1)}
+              className="px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1 cursor-pointer"
+            >
+              <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" />
+              <span>Previous</span>
+            </button>
+
+            {getPageNumbers().map((p, idx) =>
+              p === "..." ? (
+                <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-xs text-gray-400 font-mono">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => onPageChange(p)}
+                  className={`w-7 h-7 rounded text-xs font-medium transition cursor-pointer ${
+                    p === page
+                      ? "bg-emerald-600 text-white font-semibold shadow-sm"
+                      : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => onPageChange(page + 1)}
+              className="px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1 cursor-pointer"
+            >
+              <span>Next</span>
+              <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />
+            </button>
+          </div>
         </div>
-
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => onPageChange(page - 1)}
-            className="px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1 cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" />
-            <span>Previous</span>
-          </button>
-
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-            const isActive = p === page;
-            return (
-              <button
-                key={p}
-                type="button"
-                onClick={() => onPageChange(p)}
-                className={`w-7 h-7 rounded text-xs font-medium transition cursor-pointer ${
-                  isActive
-                    ? "bg-emerald-600 text-white font-semibold shadow-sm"
-                    : "border border-gray-200 hover:bg-gray-50 text-gray-700"
-                }`}
-              >
-                {p}
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => onPageChange(page + 1)}
-            className="px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1 cursor-pointer"
-          >
-            <span>Next</span>
-            <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

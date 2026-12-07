@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import CatalogDeleteConfirm from "../product-catalogs/shared/CatalogDeleteConfirm";
+import CatalogPagination from "../product-catalogs/shared/CatalogPagination";
 import AdminToast from "../shared/AdminToast";
 import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile } from "@/lib/apiError";
 
@@ -297,6 +298,10 @@ export default function TestimonialsSection() {
   const [apiError, setApiError]           = useState(null);
   const [toast, setToast]                 = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [page, setPage]                   = useState(1);
+  const [totalPages, setTotalPages]       = useState(1);
+  const [totalRecords, setTotalRecords]   = useState(0);
+  const PAGE_LIMIT = 10;
 
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
@@ -310,7 +315,7 @@ export default function TestimonialsSection() {
         setLoading(true);
         setApiError(null);
 
-        const res = await axios.post(`${API_BASE}/view`);
+        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
         const baseUrl = res.data._baseUrl ?? "";
         const data = (res.data._data ?? []).map((d) => ({
           id: d._id ?? "",
@@ -324,6 +329,11 @@ export default function TestimonialsSection() {
         }));
 
         setItems(data);
+        const pag = res.data._paginate;
+        if (pag) {
+          setTotalPages(pag.total_page ?? 1);
+          setTotalRecords(pag.total_records ?? data.length);
+        }
       } catch (error) {
         const msg = getApiError(error);
         console.error("[TestimonialsSection] Fetch failed:", msg);
@@ -334,7 +344,7 @@ export default function TestimonialsSection() {
     };
 
     fetchData();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, page]);
 
   const filtered = items.filter(i =>
     i.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -458,7 +468,10 @@ export default function TestimonialsSection() {
           <Input
             placeholder="Search testimonials…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="pl-8 h-8 text-xs"
           />
         </div>
@@ -493,8 +506,9 @@ export default function TestimonialsSection() {
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/60">
               <th className="w-10 px-4 py-3">
@@ -580,7 +594,17 @@ export default function TestimonialsSection() {
               ))
             )}
           </tbody>
-        </table>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <CatalogPagination
+          page={page}
+          totalPages={totalPages}
+          totalRecords={totalRecords}
+          limit={PAGE_LIMIT}
+          onPageChange={setPage}
+        />
       </div>
 
       {modal && (
