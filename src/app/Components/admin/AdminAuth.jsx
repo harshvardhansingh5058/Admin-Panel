@@ -449,7 +449,7 @@ function LoginForm() {
 }
 
 // ── Forgot Password form ──────────────────────────────────────────────────────
-function ForgotPasswordForm({ onSuccess }) {
+function ForgotPasswordForm({ onBackToLogin }) {
   const [email, setEmail]       = useState('')
   const [error, setError]       = useState('')
   const [apiError, setApiError] = useState('')
@@ -467,7 +467,6 @@ function ForgotPasswordForm({ onSuccess }) {
         return
       }
       setSent(true)
-      setTimeout(() => onSuccess(email), 1800)  // auto-proceed to reset form
     } catch (err) {
       setApiError(getApiError(err))
     } finally {
@@ -481,18 +480,26 @@ function ForgotPasswordForm({ onSuccess }) {
         <p className="text-[11px] text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{apiError}</p>
       )}
       {sent ? (
-        <div className="flex flex-col items-center gap-2 py-4">
+        <div className="flex flex-col items-center gap-3 py-4">
           <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
             <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0l-8 4-8-4"/>
             </svg>
           </div>
           <p className="text-sm font-semibold text-gray-700">Email sent!</p>
-          <p className="text-xs text-gray-400 text-center">Check your inbox for the OTP / reset link. Redirecting…</p>
+          <p className="text-xs text-gray-500 text-center">Check your email for the reset link</p>
+          <button
+            id="forgot-back-to-login"
+            type="button"
+            onClick={onBackToLogin}
+            className="mt-1 w-full h-10 rounded-lg bg-[#2b3d7e] text-white text-sm font-semibold hover:bg-[#1e2d5a] active:scale-[0.98] transition-all"
+          >
+            Back to Login
+          </button>
         </div>
       ) : (
         <>
-          <p className="text-xs text-gray-500">Enter your registered email. We'll send you a password reset OTP.</p>
+          <p className="text-xs text-gray-500">Enter your registered email. We'll send you a password reset link.</p>
           <Field
             id="forgot-email"
             type="email"
@@ -509,115 +516,7 @@ function ForgotPasswordForm({ onSuccess }) {
           >
             {loading ? (
               <><svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Sending…</>
-            ) : 'Send Reset OTP'}
-          </button>
-        </>
-      )}
-    </form>
-  )
-}
-
-// ── Reset Password form ───────────────────────────────────────────────────────
-function ResetPasswordForm({ prefillEmail, onBackToLogin }) {
-  const [showNew, setShowNew]       = useState(false)
-  const [showConf, setShowConf]     = useState(false)
-  const [form, setForm]             = useState({ email: prefillEmail || '', otp: '', newPassword: '', confirmPassword: '' })
-  const [errors, setErrors]         = useState({})
-  const [apiError, setApiError]     = useState('')
-  const [loading, setLoading]       = useState(false)
-  const [success, setSuccess]       = useState(false)
-
-  const set = (k) => (e) => {
-    setForm(p => ({ ...p, [k]: e.target.value }))
-    if (errors[k]) setErrors(p => ({ ...p, [k]: '' }))
-    if (apiError) setApiError('')
-  }
-
-  const validate = () => {
-    const next = {}
-    if (!form.email.trim())           next.email = 'Email is required'
-    if (!form.otp.trim())             next.otp   = 'OTP is required'
-    if (!form.newPassword.trim())     next.newPassword = 'New password is required'
-    else if (form.newPassword.length < 6) next.newPassword = 'Minimum 6 characters'
-    if (form.newPassword !== form.confirmPassword) next.confirmPassword = 'Passwords do not match'
-    setErrors(next)
-    return Object.keys(next).length === 0
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!validate()) return
-    setLoading(true); setApiError('')
-    try {
-      const res = await axios.post(`${AUTH_BASE}/reset-password`, {
-        email:           form.email,
-        otp:             form.otp,
-        newPassword:     form.newPassword,
-        confirmPassword: form.confirmPassword,
-      })
-      if (!isApiSuccess(res)) {
-        const fieldErrs = getFieldErrors(res)
-        if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
-        else setApiError(getApiError(res))
-        return
-      }
-      setSuccess(true)
-      setTimeout(() => onBackToLogin(), 2000)
-    } catch (err) {
-      const fieldErrs = getFieldErrors(err)
-      if (Object.keys(fieldErrs).length > 0) setErrors(fieldErrs)
-      else setApiError(getApiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      {apiError && (
-        <p className="text-[11px] text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{apiError}</p>
-      )}
-      {success ? (
-        <div className="flex flex-col items-center gap-2 py-4">
-          <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-            <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-          </div>
-          <p className="text-sm font-semibold text-gray-700">Password reset!</p>
-          <p className="text-xs text-gray-400">Redirecting to login…</p>
-        </div>
-      ) : (
-        <>
-          <Field id="reset-email" type="email" placeholder="Email Address" value={form.email} onChange={set('email')} error={errors.email} />
-          <Field id="reset-otp"   placeholder="Enter OTP from email"  value={form.otp}   onChange={set('otp')}   error={errors.otp}   />
-          <Field
-            id="reset-new"
-            type={showNew ? 'text' : 'password'}
-            placeholder="New Password"
-            value={form.newPassword}
-            onChange={set('newPassword')}
-            error={errors.newPassword}
-            suffix={<button type="button" onClick={() => setShowNew(v => !v)} aria-label="Toggle"><EyeIcon open={showNew} /></button>}
-          />
-          <Field
-            id="reset-confirm"
-            type={showConf ? 'text' : 'password'}
-            placeholder="Confirm New Password"
-            value={form.confirmPassword}
-            onChange={set('confirmPassword')}
-            error={errors.confirmPassword}
-            suffix={<button type="button" onClick={() => setShowConf(v => !v)} aria-label="Toggle"><EyeIcon open={showConf} /></button>}
-          />
-          <button
-            id="reset-submit"
-            type="submit"
-            disabled={loading}
-            className="h-10 rounded-lg bg-[#2b3d7e] text-white text-sm font-semibold hover:bg-[#1e2d5a] active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <><svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Resetting…</>
-            ) : 'Reset Password'}
+            ) : 'Send Reset Link'}
           </button>
         </>
       )}
@@ -627,36 +526,29 @@ function ResetPasswordForm({ prefillEmail, onBackToLogin }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function AdminAuth() {
-  const [mode, setMode]           = useState('login')  // 'login' | 'forgot' | 'reset'
-  const [forgotEmail, setForgotEmail] = useState('')
+  const [mode, setMode] = useState('login')  // 'login' | 'forgot'
 
   // Expose setMode globally so LoginForm's button can reach it
   if (typeof window !== 'undefined') window.__adminSetMode = setMode
 
-  const isForgot   = mode === 'forgot'
-  const isReset    = mode === 'reset'
-  const isAuth     = mode === 'login'
+  const isForgot = mode === 'forgot'
 
   // Left-panel copy per mode
-  const leftTitle = isForgot || isReset
+  const leftTitle = isForgot
     ? 'Remember your password?'
     : 'Admin Panel'
   const leftSub = isForgot
-    ? 'We will send a reset OTP to your email'
-    : isReset
-    ? 'Enter the OTP from your email to set a new password'
+    ? 'We will send a password reset link to your email'
     : 'Sign in to manage your store'
-  const leftBtnLabel = isForgot || isReset ? 'Back to Login' : null
-  const leftBtnAction = isForgot || isReset
+  const leftBtnLabel = isForgot ? 'Back to Login' : null
+  const leftBtnAction = isForgot
     ? () => setMode('login')
     : null
 
   // Form title / subtitle per mode
-  const formTitle = isForgot ? 'Forgot Password' : isReset ? 'Reset Password' : 'Welcome Back'
+  const formTitle = isForgot ? 'Forgot Password' : 'Welcome Back'
   const formSub   = isForgot
-    ? 'Enter your email to receive a reset OTP'
-    : isReset
-    ? 'Enter the OTP and your new password'
+    ? 'Enter your email to receive a password reset link'
     : 'Sign in to continue to the admin panel'
 
   return (
@@ -692,8 +584,8 @@ export default function AdminAuth() {
 
           {/* Form area */}
           <div key={mode} className="animate-in fade-in slide-in-from-right-4 duration-300 px-8 py-8">
-            {/* Back button for forgot/reset on mobile */}
-            {(isForgot || isReset) && (
+            {/* Back button for forgot on mobile */}
+            {isForgot && (
               <button
                 type="button"
                 onClick={() => setMode('login')}
@@ -709,17 +601,9 @@ export default function AdminAuth() {
             <h1 className="text-2xl font-bold text-gray-800 mb-1">{formTitle}</h1>
             <p className="text-sm text-gray-500 mb-5">{formSub}</p>
 
-            {mode === 'login'    && <LoginForm />}
-            {mode === 'forgot'   && (
-              <ForgotPasswordForm
-                onSuccess={(email) => { setForgotEmail(email); setMode('reset') }}
-              />
-            )}
-            {mode === 'reset' && (
-              <ResetPasswordForm
-                prefillEmail={forgotEmail}
-                onBackToLogin={() => setMode('login')}
-              />
+            {mode === 'login'  && <LoginForm />}
+            {mode === 'forgot' && (
+              <ForgotPasswordForm onBackToLogin={() => setMode('login')} />
             )}
           </div>
         </div>
