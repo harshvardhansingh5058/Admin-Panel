@@ -17,15 +17,17 @@ const TABS = [
   { key: "sliders",       label: "Sliders",        icon: faSlidersH,    component: SlidersSection },
   { key: "testimonials",  label: "Testimonials",   icon: faQuoteLeft,   component: TestimonialsSection },
   { key: "why-choose-us", label: "Why Choose Us",  icon: faCircleCheck, component: WhyChooseUsSection },
-  { key: "coupons",       label: "Coupons",        icon: faTicket,      component: CouponsSection },
+  { key: "coupons",       label: "Coupons",        icon: faTicket,      component: CouponsSection, hidden: true },
 ];
+
+const VISIBLE_TABS = TABS.filter((t) => !t.hidden);
 
 export default function MasterCatalogsPage() {
   const [activeTab, setActiveTab] = useState("sliders");
 
   useEffect(() => {
     const saved = localStorage.getItem("master_catalogs_activeTab");
-    if (saved) setActiveTab(saved);
+    if (saved && VISIBLE_TABS.some((t) => t.key === saved)) setActiveTab(saved);
   }, []);
 
   const handleTabChange = (key) => {
@@ -33,7 +35,7 @@ export default function MasterCatalogsPage() {
     localStorage.setItem("master_catalogs_activeTab", key);
   };
 
-  const ActiveSection = TABS.find((t) => t.key === activeTab)?.component;
+  const ActiveSection = VISIBLE_TABS.find((t) => t.key === activeTab)?.component;
 
   return (
     <div className="-m-6 h-[calc(100vh-4rem)] flex flex-col">
@@ -41,13 +43,13 @@ export default function MasterCatalogsPage() {
       <div className="px-6 pt-6 pb-4 shrink-0">
         <h1 className="text-lg font-semibold text-gray-800">Master Catalogs</h1>
         <p className="text-xs text-gray-400 mt-0.5">
-          Manage sliders, testimonials, why-choose-us features and coupons
+          Manage sliders, testimonials and why-choose-us features
         </p>
       </div>
 
       {/* Tab Navigation */}
       <div className="flex items-center gap-1 border-b border-gray-200 px-6 shrink-0">
-        {TABS.map((tab) => (
+        {VISIBLE_TABS.map((tab) => (
           <button
             key={tab.key}
             onClick={() => handleTabChange(tab.key)}

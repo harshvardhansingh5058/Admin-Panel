@@ -25,26 +25,26 @@ const links = [
     icon: faUsers,
     hasSubmenu: true,
     children: [
-      { label: "Administrators", href: "/admin-panel/user-management?tab=admins", tabKey: "admins" },
+      { label: "Administrators", href: "/admin-panel/user-management?tab=admins", tabKey: "admins", hidden: true },
       { label: "Users / Customers", href: "/admin-panel/user-management?tab=users", tabKey: "users" },
     ],
   },
   { label: "Locations", href: "/admin-panel/location", icon: faLocationDot, hasArrow: true },
   { label: "Master Catalogs", href: "/admin-panel/master-catalogs", icon: faLayerGroup, hasArrow: true },
   { label: "Product Catalogs", href: "/admin-panel/product-catalogs", icon: faBoxOpen, hasArrow: true },
-  { label: "Enquirys", href: "/admin-panel/enquirys", icon: faClipboardQuestion, hasArrow: true },
+  { label: "Enquiries", href: "/admin-panel/enquirys", icon: faClipboardQuestion, hasArrow: true, hidden: true },
   {
     label: "Configuration",
     href: "/admin-panel/configuration",
     icon: faSliders,
     hasSubmenu: true,
     children: [
-      { label: "Payment Gateways", href: "/admin-panel/configuration?tab=payment-gateways", tabKey: "payment-gateways" },
+      { label: "Payment Gateways", href: "/admin-panel/configuration?tab=payment-gateways", tabKey: "payment-gateways", hidden: true },
       { label: "Configurations", href: "/admin-panel/configuration?tab=configurations", tabKey: "configurations" },
     ],
   },
-  { label: "Faqs", href: "/admin-panel/faqs", icon: faComments },
-  { label: "CMS Pages", href: "/admin-panel/cms-page", icon: faFileLines },
+  { label: "FAQs", href: "/admin-panel/faqs", icon: faComments },
+  { label: "CMS Pages", href: "/admin-panel/cms-page", icon: faFileLines, hidden: true },
 ];
 
 function SidebarContent({ collapsed }) {
@@ -76,7 +76,7 @@ function SidebarContent({ collapsed }) {
         collapsed ? "w-16" : "w-64"
       }`}
     >
-      {links.map((link) => {
+      {links.filter((link) => !link.hidden).map((link) => {
         const isActive =
           link.href === "/admin-panel"
             ? pathname === "/admin-panel"
@@ -112,12 +112,12 @@ function SidebarContent({ collapsed }) {
               {/* Sub-menu items */}
               {!collapsed && isOpen && (
                 <div className="bg-[#181d26] py-1.5 space-y-0.5">
-                  {link.children.map((sub) => {
+                  {link.children.filter((sub) => !sub.hidden).map((sub) => {
                     const isSubActive =
                       isActive &&
                       (currentTab === sub.tabKey ||
                         (!currentTab &&
-                          (sub.tabKey === "configurations" || sub.tabKey === "admins")));
+                          (sub.tabKey === "configurations" || sub.tabKey === "users")));
 
                     return (
                       <Link href={sub.href} key={sub.label}>

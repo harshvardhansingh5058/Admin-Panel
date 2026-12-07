@@ -78,9 +78,6 @@ function SliderModal({ mode, item, serverErrors, onInvalidImage, onSave, onClose
           const res = await axios.post(`${API_BASE}/details/${item.id}`);
           const d = res.data._data;
           const baseUrl = res.data._baseUrl ?? "";
-          console.log("[SliderModal] _baseUrl:", res.data._baseUrl);
-          console.log("[SliderModal] d.image:", d.image);
-          console.log("[SliderModal] full imagePreview:", d.image ? baseUrl + d.image : "(empty)");
           setForm({
             id: d._id,
             name: d.name ?? "",

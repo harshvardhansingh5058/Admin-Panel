@@ -1221,9 +1221,6 @@ export default function ProductsSection() {
         if (debouncedSearch.trim()) body.name = debouncedSearch.trim();
         const res = await axios.post(`${API_BASE}/view`, body);
 
-        // Debug: log raw response to see exact shape in DevTools Console
-        console.log("[ProductsSection] raw /view response:", res.data);
-
         const baseUrl = res.data._baseUrl ?? res.data.baseUrl ?? "";
 
         // Resolve array from any response shape:
@@ -1241,8 +1238,6 @@ export default function ProductsSection() {
         } else {
           list = [];
         }
-
-        console.log("[ProductsSection] resolved list (" + list.length + " items):", list);
 
         const products = list.map(p => ({
           id: String(p._id ?? p.id ?? ""),

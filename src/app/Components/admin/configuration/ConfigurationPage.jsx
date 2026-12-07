@@ -19,8 +19,11 @@ const TABS = [
     label: "Payment Gateways",
     icon: faCreditCard,
     component: PaymentGatewaysSection,
+    hidden: true,
   },
 ];
+
+const VISIBLE_TABS = TABS.filter((t) => !t.hidden);
 
 function ConfigurationContent() {
   const searchParams = useSearchParams();
@@ -29,11 +32,11 @@ function ConfigurationContent() {
   const [activeTab, setActiveTab] = useState("configurations");
 
   useEffect(() => {
-    if (tabParam && (tabParam === "payment-gateways" || tabParam === "configurations")) {
+    if (tabParam && VISIBLE_TABS.some((t) => t.key === tabParam)) {
       setActiveTab(tabParam);
     } else {
       const saved = localStorage.getItem("admin_configuration_active_tab");
-      if (saved && (saved === "payment-gateways" || saved === "configurations")) {
+      if (saved && VISIBLE_TABS.some((t) => t.key === saved)) {
         setActiveTab(saved);
       }
     }
@@ -44,13 +47,13 @@ function ConfigurationContent() {
     localStorage.setItem("admin_configuration_active_tab", key);
   };
 
-  const ActiveComponent = TABS.find((t) => t.key === activeTab)?.component || SocialLinksSection;
+  const ActiveComponent = VISIBLE_TABS.find((t) => t.key === activeTab)?.component || SocialLinksSection;
 
   return (
     <div className="space-y-6">
       {/* Top Tab Bar for direct toggle */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-2 flex items-center gap-1.5 w-fit">
-        {TABS.map((tab) => {
+        {VISIBLE_TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
             <button
