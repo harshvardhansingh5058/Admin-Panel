@@ -156,6 +156,7 @@
   export default function MaterialsSection() {
     const [items, setItems] = useState([]);
     const [search, setSearch] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
     const [modal, setModal] = useState(null);
     const [modalErrors, setModalErrors] = useState({});
     const [pendingDelete, setPendingDelete] = useState(null); // { ids: [], label: string }
@@ -176,6 +177,11 @@
     // Trigger state to refetch data from API
     const [refreshTrigger, setRefreshTrigger] = useState(0);
 
+    useEffect(() => {
+      const timer = setTimeout(() => setDebouncedSearch(search), 300);
+      return () => clearTimeout(timer);
+    }, [search]);
+
     // Fetch materials list from API on mount and when refreshTrigger updates
     useEffect(() => {
       const fetchMaterials = async () => {
@@ -183,7 +189,9 @@
           setLoading(true);
           setApiError(null);
 
-          const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
+          const body = { page, limit: PAGE_LIMIT };
+          if (debouncedSearch.trim()) body.title = debouncedSearch.trim();
+          const res = await axios.post(`${API_BASE}/view`, body);
 
           // backend return structure contains '_data'
           const rawData = res.data._data ?? res.data.data ?? res.data;
@@ -211,13 +219,9 @@
       };
 
       fetchMaterials();
-    }, [refreshTrigger, page]);
+    }, [refreshTrigger, page, debouncedSearch]);
 
-    // Live search filter across name and id
-    const filtered = items.filter(i =>
-      i.name.toLowerCase().includes(search.toLowerCase()) ||
-      i.id.toLowerCase().includes(search.toLowerCase())
-    );
+    const filtered = items;
 
     const handleSave = async (form) => {
       const isStatusActive = form.status === "Active";

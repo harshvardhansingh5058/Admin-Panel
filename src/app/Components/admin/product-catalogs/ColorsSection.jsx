@@ -181,6 +181,7 @@ function ColorModal({ mode, item, serverErrors, onSave, onClose }) {
 export default function ColorsSection() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modal, setModal] = useState(null);
   const [modalErrors, setModalErrors] = useState({});
   const [pendingDelete, setPendingDelete] = useState(null); // { ids: [], label: string }
@@ -201,6 +202,11 @@ export default function ColorsSection() {
   // Trigger state to refetch data from API
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // Fetch colours list from API on mount and when refreshTrigger updates
   useEffect(() => {
     const fetchColours = async () => {
@@ -208,7 +214,9 @@ export default function ColorsSection() {
         setLoading(true);
         setApiError(null);
 
-        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
+        const body = { page, limit: PAGE_LIMIT };
+        if (debouncedSearch.trim()) body.name = debouncedSearch.trim();
+        const res = await axios.post(`${API_BASE}/view`, body);
 
         // backend return structure contains '_data'
         const rawData = res.data._data ?? res.data.data ?? [];
@@ -237,14 +245,9 @@ export default function ColorsSection() {
     };
 
     fetchColours();
-  }, [refreshTrigger, page]);
+  }, [refreshTrigger, page, debouncedSearch]);
 
-  // Live search filter across name, hex, and id
-  const filtered = items.filter(i =>
-    i.name.toLowerCase().includes(search.toLowerCase()) ||
-    i.hex.toLowerCase().includes(search.toLowerCase()) ||
-    i.id.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = items;
 
   const handleSave = async (form) => {
     const isStatusActive = form.status === "Active";

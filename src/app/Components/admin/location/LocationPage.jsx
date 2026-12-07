@@ -205,6 +205,7 @@ function CountriesTab({ showToast }) {
   const [apiError, setApiError]     = useState(null);
   const [refresh, setRefresh]       = useState(0);
   const [search, setSearch]         = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusF, setStatusF]       = useState("All");
   const [page, setPage]             = useState(1);
   const [modal, setModal]           = useState(null);
@@ -214,10 +215,18 @@ function CountriesTab({ showToast }) {
   const [deleting, setDeleting]     = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true); setApiError(null);
-      const res = await axios.post(`${COUNTRY_API}/view`, {}, { headers: authHeaders() });
+      const body = { limit: 10000 };
+      const q = debouncedSearch.trim();
+      if (q) { body.name = q; body.code = q; }
+      const res = await axios.post(`${COUNTRY_API}/view`, body, { headers: authHeaders() });
       const raw = res.data._data;
       setItems(
         (Array.isArray(raw) ? raw : []).map((c) => ({
@@ -229,15 +238,11 @@ function CountriesTab({ showToast }) {
       );
     } catch (err) { setApiError(getApiError(err)); }
     finally { setLoading(false); }
-  }, [refresh]);
+  }, [refresh, debouncedSearch]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const filtered = items.filter((r) => {
-    const q = search.toLowerCase();
-    return (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
-      && (statusF === "All" || r.status === statusF);
-  });
+  const filtered = items.filter((r) => statusF === "All" || r.status === statusF);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows   = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const allPageSelected = pageRows.length > 0 && pageRows.every((r) => selectedIds.has(r.id));
@@ -439,6 +444,7 @@ function StatesTab({ showToast }) {
   const [apiError, setApiError]       = useState(null);
   const [refresh, setRefresh]         = useState(0);
   const [search, setSearch]           = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [countryF, setCountryF]       = useState("All");
   const [statusF, setStatusF]         = useState("All");
   const [page, setPage]               = useState(1);
@@ -449,16 +455,26 @@ function StatesTab({ showToast }) {
   const [deleting, setDeleting]       = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchCountries = useCallback(async () => {
+    try {
+      const cRes = await axios.post(`${COUNTRY_API}/view`, { limit: 10000 }, { headers: authHeaders() });
+      const rawC = cRes.data._data ?? cRes.data.data ?? cRes.data ?? [];
+      setCountries((Array.isArray(rawC) ? rawC : []).map((c) => ({ id: c._id ?? c.id ?? "", name: c.name ?? "" })));
+    } catch {}
+  }, [refresh]);
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true); setApiError(null);
-      const [sRes, cRes] = await Promise.all([
-        axios.post(`${STATE_API}/view`,   {}, { headers: authHeaders() }),
-        axios.post(`${COUNTRY_API}/view`, {}, { headers: authHeaders() }),
-      ]);
-      const rawS = sRes.data._data   ?? sRes.data.data   ?? sRes.data   ?? [];
-      const rawC = cRes.data._data   ?? cRes.data.data   ?? cRes.data   ?? [];
-      setCountries((Array.isArray(rawC) ? rawC : []).map((c) => ({ id: c._id ?? c.id ?? "", name: c.name ?? "" })));
+      const body = { limit: 100 };
+      if (debouncedSearch.trim()) body.name = debouncedSearch.trim();
+      const sRes = await axios.post(`${STATE_API}/view`, body, { headers: authHeaders() });
+      const rawS = sRes.data._data ?? sRes.data.data ?? sRes.data ?? [];
       setItems((Array.isArray(rawS) ? rawS : []).map((s) => ({
         id:        s._id ?? s.id ?? "",
         name:      s.name ?? "",
@@ -468,17 +484,16 @@ function StatesTab({ showToast }) {
       })));
     } catch (err) { setApiError(getApiError(err)); }
     finally { setLoading(false); }
-  }, [refresh]);
+  }, [refresh, debouncedSearch]);
 
+  useEffect(() => { fetchCountries(); }, [fetchCountries]);
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const countryMap = Object.fromEntries(countries.map((c) => [c.id, c.name]));
-  const filtered = items.filter((r) => {
-    const q = search.toLowerCase();
-    return (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
-      && (countryF === "All" || r.countryId === countryF)
-      && (statusF  === "All" || r.status    === statusF);
-  });
+  const filtered = items.filter((r) =>
+    (countryF === "All" || r.countryId === countryF)
+    && (statusF === "All" || r.status === statusF)
+  );
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const pageRows   = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const allPageSelected = pageRows.length > 0 && pageRows.every((r) => selectedIds.has(r.id));
@@ -697,6 +712,7 @@ function CitiesTab({ showToast }) {
   const [apiError, setApiError]         = useState(null);
   const [refresh, setRefresh]           = useState(0);
   const [search, setSearch]             = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [countryF, setCountryF]         = useState("All");
   const [stateF, setStateF]             = useState("All");
   const [statusF, setStatusF]           = useState("All");
@@ -709,24 +725,38 @@ function CitiesTab({ showToast }) {
   const [deleting, setDeleting]         = useState(false);
   const [selectedIds, setSelectedIds]   = useState(new Set());
 
-  const fetchData = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchLookups = useCallback(async () => {
     try {
-      setLoading(true); setApiError(null);
-      const [ctyRes, stRes, ctryRes] = await Promise.all([
-        axios.post(`${CITY_API}/view`,    {}, { headers: authHeaders() }),
-        axios.post(`${STATE_API}/view`,   {}, { headers: authHeaders() }),
-        axios.post(`${COUNTRY_API}/view`, {}, { headers: authHeaders() }),
+      const [stRes, ctryRes] = await Promise.all([
+        axios.post(`${STATE_API}/view`,   { limit: 100 },   { headers: authHeaders() }),
+        axios.post(`${COUNTRY_API}/view`, { limit: 10000 }, { headers: authHeaders() }),
       ]);
-      const rawCty  = ctyRes.data._data  ?? ctyRes.data.data  ?? ctyRes.data  ?? [];
       const rawSt   = stRes.data._data   ?? stRes.data.data   ?? stRes.data   ?? [];
       const rawCtry = ctryRes.data._data ?? ctryRes.data.data ?? ctryRes.data ?? [];
       setCountries((Array.isArray(rawCtry) ? rawCtry : []).map((c) => ({ id: c._id ?? c.id ?? "", name: c.name ?? "" })));
       setStates((Array.isArray(rawSt) ? rawSt : []).map((s) => ({ id: s._id ?? s.id ?? "", name: s.name ?? "", countryId: s.country_id ?? s.countryId ?? s.country?._id ?? "" })));
+    } catch {}
+  }, [refresh]);
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true); setApiError(null);
+      const q = debouncedSearch.trim();
+      const body = { limit: 100 };
+      if (q && !/^\d+$/.test(q)) body.name = q;
+      const ctyRes = await axios.post(`${CITY_API}/view`, body, { headers: authHeaders() });
+      const rawCty = ctyRes.data._data ?? ctyRes.data.data ?? ctyRes.data ?? [];
       setItems((Array.isArray(rawCty) ? rawCty : []).map((c) => ({ id: c._id ?? c.id ?? "", name: c.name ?? "", pincode: c.pincode ?? c.zip ?? "", stateId: c.state_id ?? c.stateId ?? c.state?._id ?? "", status: normaliseStatus(c.status) })));
     } catch (err) { setApiError(getApiError(err)); }
     finally { setLoading(false); }
-  }, [refresh]);
+  }, [refresh, debouncedSearch]);
 
+  useEffect(() => { fetchLookups(); }, [fetchLookups]);
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const stateMap   = Object.fromEntries(states.map((s) => [s.id, s]));
@@ -735,9 +765,10 @@ function CitiesTab({ showToast }) {
   const modalStates     = modalCountry === "All" ? [] : states.filter((s) => s.countryId === modalCountry);
 
   const filtered = items.filter((r) => {
-    const q  = search.toLowerCase();
+    const q  = search.trim().toLowerCase();
     const st = stateMap[r.stateId];
-    return (!q || r.name.toLowerCase().includes(q) || (r.pincode && r.pincode.includes(q)))
+    const matchesPincode = !q || !/^\d+$/.test(q) || (r.pincode && r.pincode.toLowerCase().includes(q));
+    return matchesPincode
       && (countryF === "All" || st?.countryId === countryF)
       && (stateF   === "All" || r.stateId     === stateF)
       && (statusF  === "All" || r.status      === statusF);

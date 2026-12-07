@@ -1187,6 +1187,7 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
 export default function ProductsSection() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modal, setModal] = useState(null);
   const [modalErrors, setModalErrors] = useState({});
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -1205,13 +1206,20 @@ export default function ProductsSection() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // Fetch products list from API
   useEffect(() => {
     const fetchProducts = async () => {
       try {
         setLoading(true);
         setApiError(null);
-        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
+        const body = { page, limit: PAGE_LIMIT };
+        if (debouncedSearch.trim()) body.name = debouncedSearch.trim();
+        const res = await axios.post(`${API_BASE}/view`, body);
 
         // Debug: log raw response to see exact shape in DevTools Console
         console.log("[ProductsSection] raw /view response:", res.data);
@@ -1296,13 +1304,9 @@ export default function ProductsSection() {
       }
     };
     fetchProducts();
-  }, [refreshTrigger, page]);
+  }, [refreshTrigger, page, debouncedSearch]);
 
-  const filtered = items.filter(i =>
-    i.name.toLowerCase().includes(search.toLowerCase()) ||
-    i.id.toLowerCase().includes(search.toLowerCase()) ||
-    (i.code || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = items;
 
   // Build FormData for create/update (supports multipart)
   const buildFormData = (form) => {
@@ -1456,7 +1460,15 @@ export default function ProductsSection() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="relative flex-1 max-w-xs">
           <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
-          <Input placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
+          <Input
+            placeholder="Search products…"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className="pl-8 h-8 text-xs"
+          />
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-gray-400 select-none">{selectedIds.size} selected</span>

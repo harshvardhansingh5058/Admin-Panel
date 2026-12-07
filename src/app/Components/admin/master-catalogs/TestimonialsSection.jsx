@@ -290,6 +290,7 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
 export default function TestimonialsSection() {
   const [items, setItems]                 = useState([]);
   const [search, setSearch]               = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modal, setModal]                 = useState(null);
   const [modalErrors, setModalErrors]     = useState({});
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -308,6 +309,11 @@ export default function TestimonialsSection() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // ── POST /view — fetch list ───
   useEffect(() => {
     const fetchData = async () => {
@@ -315,7 +321,9 @@ export default function TestimonialsSection() {
         setLoading(true);
         setApiError(null);
 
-        const res = await axios.post(`${API_BASE}/view`, { page, limit: PAGE_LIMIT });
+        const body = { page, limit: PAGE_LIMIT };
+        if (debouncedSearch.trim()) body.name = debouncedSearch.trim();
+        const res = await axios.post(`${API_BASE}/view`, body);
         const baseUrl = res.data._baseUrl ?? "";
         const data = (res.data._data ?? []).map((d) => ({
           id: d._id ?? "",
@@ -344,13 +352,9 @@ export default function TestimonialsSection() {
     };
 
     fetchData();
-  }, [refreshTrigger, page]);
+  }, [refreshTrigger, page, debouncedSearch]);
 
-  const filtered = items.filter(i =>
-    i.name.toLowerCase().includes(search.toLowerCase()) ||
-    i.designation.toLowerCase().includes(search.toLowerCase()) ||
-    i.id.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = items;
 
   // ── POST /create  |  PUT /update/:id ───
   const handleSave = async (form) => {

@@ -879,6 +879,7 @@ export default function CategoriesSection() {
   const PAGE_LIMIT = 10;
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [parentCategoryFilter, setParentCategoryFilter] = useState("ALL");
   const [subCategoryFilter, setSubCategoryFilter] = useState("ALL");
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -896,13 +897,18 @@ export default function CategoriesSection() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // Fetch full category lists for dropdowns
   useEffect(() => {
     const fetchDropdownData = async () => {
       try {
         const [catAll, subAll] = await Promise.all([
-          axios.post(`${API_BASE}/view`),
-          axios.post(`${SUB_CAT_API_BASE}/view`),
+          axios.post(`${API_BASE}/view`, { limit: 10000 }),
+          axios.post(`${SUB_CAT_API_BASE}/view`, { limit: 10000 }),
         ]);
         const catList = (catAll.data._data ?? catAll.data.data ?? []).map(c => ({ id: c._id ?? "", name: c.name ?? "" }));
         const subList = (subAll.data._data ?? subAll.data.data ?? []).map(s => ({
@@ -931,8 +937,12 @@ export default function CategoriesSection() {
         setLoading(true);
         setApiError(null);
 
+        const searchTerm = debouncedSearch.trim();
+
         // Fetch Main Categories
-        const catRes = await axios.post(`${API_BASE}/view`, { page: categoryPage, limit: PAGE_LIMIT });
+        const catBody = { page: categoryPage, limit: PAGE_LIMIT };
+        if (searchTerm) catBody.name = searchTerm;
+        const catRes = await axios.post(`${API_BASE}/view`, catBody);
         const catBaseUrl = catRes.data._baseUrl ?? "";
         const rawCat = catRes.data._data ?? catRes.data.data ?? [];
         const cats = (Array.isArray(rawCat) ? rawCat : []).map((c) => ({
@@ -954,7 +964,10 @@ export default function CategoriesSection() {
 
         // Fetch Sub Categories
         try {
-          const subRes = await axios.post(`${SUB_CAT_API_BASE}/view`, { page: subPage, limit: PAGE_LIMIT });
+          const subBody = { page: subPage, limit: PAGE_LIMIT };
+          if (searchTerm) subBody.name = searchTerm;
+          if (parentCategoryFilter !== "ALL") subBody.parent_category_id = parentCategoryFilter;
+          const subRes = await axios.post(`${SUB_CAT_API_BASE}/view`, subBody);
           const subBaseUrl = subRes.data._baseUrl ?? "";
           const rawSub = subRes.data._data ?? subRes.data.data ?? [];
           const subCats = (Array.isArray(rawSub) ? rawSub : []).map((sc) => {
@@ -996,7 +1009,11 @@ export default function CategoriesSection() {
 
         // Fetch Sub-Sub Categories
         try {
-          const subSubRes = await axios.post(`${SUB_SUB_CAT_API_BASE}/view`, { page: subSubPage, limit: PAGE_LIMIT });
+          const subSubBody = { page: subSubPage, limit: PAGE_LIMIT };
+          if (searchTerm) subSubBody.name = searchTerm;
+          if (parentCategoryFilter !== "ALL") subSubBody.parent_category_id = parentCategoryFilter;
+          if (subCategoryFilter !== "ALL") subSubBody.sub_category_id = subCategoryFilter;
+          const subSubRes = await axios.post(`${SUB_SUB_CAT_API_BASE}/view`, subSubBody);
           const subSubBaseUrl = subSubRes.data._baseUrl ?? "";
           const rawSubSub = subSubRes.data._data ?? subSubRes.data.data ?? [];
           const subSubCats = (Array.isArray(rawSubSub) ? rawSubSub : []).map((ssc) => {
@@ -1062,7 +1079,7 @@ export default function CategoriesSection() {
     };
 
     fetchData();
-  }, [refreshTrigger, categoryPage, subPage, subSubPage]);
+  }, [refreshTrigger, categoryPage, subPage, subSubPage, debouncedSearch, parentCategoryFilter, subCategoryFilter]);
 
   // Tab count indicators
   const tabs = [
@@ -1075,6 +1092,7 @@ export default function CategoriesSection() {
   const handleTabSwitch = (tabKey) => {
     handleTabChange(tabKey);
     setSearch("");
+    setDebouncedSearch("");
     setParentCategoryFilter("ALL");
     setSubCategoryFilter("ALL");
     setSelectedIds(new Set());
@@ -1086,6 +1104,8 @@ export default function CategoriesSection() {
   const handleParentCategoryFilterChange = (val) => {
     setParentCategoryFilter(val);
     setSubCategoryFilter("ALL");
+    setSubPage(1);
+    setSubSubPage(1);
   };
 
   // ── Helper Lookup Maps (use full list when available) ───
@@ -1099,69 +1119,9 @@ export default function CategoriesSection() {
     ? activeAllSubs
     : activeAllSubs.filter(sc => String(sc.parentId) === String(parentCategoryFilter));
 
-  // ── Filtered items per active tab (safe against null/undefined, trimmed search + parent category filter) ───
-  const query = search.trim().toLowerCase();
-
-  const filteredCategories = categories.filter(c => {
-    if (!query) return true;
-    const name = (c.name || "").toLowerCase();
-    const desc = (c.description || "").toLowerCase();
-    const slug = (c.slug || "").toLowerCase();
-    const id = (c.id || "").toLowerCase();
-    return name.includes(query) || desc.includes(query) || slug.includes(query) || id.includes(query);
-  });
-
-  const filteredSubCategories = subCategories.filter(sc => {
-    if (parentCategoryFilter !== "ALL") {
-      const filterId = String(parentCategoryFilter);
-      const matchesId = String(sc.parentId) === filterId;
-      const matchesName = sc.parentCategoryName && categoryMap[filterId] &&
-        sc.parentCategoryName.toLowerCase() === categoryMap[filterId].toLowerCase();
-
-      if (!matchesId && !matchesName) {
-        return false;
-      }
-    }
-    if (!query) return true;
-    const name = (sc.name || "").toLowerCase();
-    const id = (sc.id || "").toLowerCase();
-    const parentName = (categoryMap[sc.parentId] || sc.parentCategoryName || "").toLowerCase();
-    return name.includes(query) || id.includes(query) || parentName.includes(query);
-  });
-
-  const filteredSubSubCategories = subSubCategories.filter(ssc => {
-    // 1. Parent Category (Grandparent) Filter
-    if (parentCategoryFilter !== "ALL") {
-      const filterId = String(parentCategoryFilter);
-      const matchesGrandParentId = String(ssc.grandParentId) === filterId;
-      const matchesGrandParentName = ssc.grandParentName && categoryMap[filterId] &&
-        ssc.grandParentName.toLowerCase() === categoryMap[filterId].toLowerCase();
-
-      if (!matchesGrandParentId && !matchesGrandParentName) {
-        return false;
-      }
-    }
-
-    // 2. Sub Category (Parent) Filter
-    if (subCategoryFilter !== "ALL") {
-      const subFilterId = String(subCategoryFilter);
-      const matchesParentId = String(ssc.parentId) === subFilterId;
-      const matchesParentName = ssc.parentName && subCategoryMap[subFilterId] &&
-        ssc.parentName.toLowerCase() === subCategoryMap[subFilterId].toLowerCase();
-
-      if (!matchesParentId && !matchesParentName) {
-        return false;
-      }
-    }
-
-    // 3. Search Query Filter
-    if (!query) return true;
-    const name = (ssc.name || "").toLowerCase();
-    const id = (ssc.id || "").toLowerCase();
-    const grandParentName = (categoryMap[ssc.grandParentId] || ssc.grandParentName || "").toLowerCase();
-    const parentName = (subCategoryMap[ssc.parentId] || ssc.parentName || "").toLowerCase();
-    return name.includes(query) || id.includes(query) || grandParentName.includes(query) || parentName.includes(query);
-  });
+  const filteredCategories = categories;
+  const filteredSubCategories = subCategories;
+  const filteredSubSubCategories = subSubCategories;
 
   // Current active items list
   const currentFilteredList =
@@ -1427,7 +1387,7 @@ export default function CategoriesSection() {
           {/* Parent Category Filter Dropdown (Sub Categories Tab) */}
           {activeTab === "subCategories" && (
             <div className="w-52 shrink-0">
-              <Select value={parentCategoryFilter} onValueChange={setParentCategoryFilter}>
+              <Select value={parentCategoryFilter} onValueChange={(v) => { setParentCategoryFilter(v); setSubPage(1); }}>
                 <SelectTrigger className="h-8 text-xs bg-white border-gray-200 shadow-xs focus:ring-1 focus:ring-indigo-500">
                   <span className="truncate text-xs font-medium text-gray-700">
                     {parentCategoryFilter === "ALL"
@@ -1477,7 +1437,7 @@ export default function CategoriesSection() {
 
               {/* 2. Sub Category Filter (Cascading) */}
               <div className="w-48 shrink-0">
-                <Select value={subCategoryFilter} onValueChange={setSubCategoryFilter}>
+                <Select value={subCategoryFilter} onValueChange={(v) => { setSubCategoryFilter(v); setSubSubPage(1); }}>
                   <SelectTrigger className="h-8 text-xs bg-white border-gray-200 shadow-xs focus:ring-1 focus:ring-indigo-500">
                     <span className="truncate text-xs font-medium text-gray-700">
                       {subCategoryFilter === "ALL"
