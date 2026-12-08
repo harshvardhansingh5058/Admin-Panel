@@ -37,28 +37,31 @@ const TABS = [
   { key: "city",    label: "Cities",    icon: faCity },
 ];
 
-const statusCls = { Active: "bg-emerald-50 text-emerald-700 border-emerald-200", Inactive: "bg-gray-100 text-gray-500 border-gray-200" };
-const statusDot = { Active: "bg-emerald-500", Inactive: "bg-gray-400" };
+const statusCls = {
+  Active: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+  Inactive: "bg-surface-muted text-text-muted border-border",
+};
+const statusDot = { Active: "bg-emerald-500", Inactive: "bg-text-muted" };
 
 // ── Shared UI primitives ───────────────────────────────────────────────────────
 function Pagination({ page, totalPages, setPage }) {
   if (totalPages <= 1) return null;
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-      <p className="text-xs text-gray-400">Page {page} of {totalPages}</p>
+    <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+      <p className="text-xs text-text-muted">Page {page} of {totalPages}</p>
       <div className="flex items-center gap-1">
         <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}
-          className="w-7 h-7 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+          className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-text-muted hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
           <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" />
         </button>
         {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => (
           <button key={pg} onClick={() => setPage(pg)}
-            className={`w-7 h-7 rounded-md text-xs font-medium border transition-colors ${page === pg ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+            className={`w-7 h-7 rounded-md text-xs font-medium border transition-colors cursor-pointer ${page === pg ? "bg-primary text-primary-foreground border-primary" : "border-border text-text-secondary hover:bg-surface-muted"}`}>
             {pg}
           </button>
         ))}
         <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-          className="w-7 h-7 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+          className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-text-muted hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
           <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />
         </button>
       </div>
@@ -69,10 +72,10 @@ function Pagination({ page, totalPages, setPage }) {
 function Field({ label, value, onChange, placeholder, type = "text", error }) {
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}</label>
+      <label className="block text-xs font-semibold text-text-secondary mb-1.5">{label}</label>
       <input type={type} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)}
-        className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 transition ${error ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`} />
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+        className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg placeholder:text-text-muted focus:outline-none focus:ring-2 transition ${error ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"}`} />
+      {error && <p className="text-[11px] text-danger mt-1">{error}</p>}
     </div>
   );
 }
@@ -80,9 +83,9 @@ function Field({ label, value, onChange, placeholder, type = "text", error }) {
 function SelectField({ label, value, onChange, options }) {
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}</label>
+      <label className="block text-xs font-semibold text-text-secondary mb-1.5">{label}</label>
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        className="w-full border border-border bg-input-bg rounded-lg px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
         {options.map((o) => <option key={o}>{o}</option>)}
       </select>
     </div>
@@ -91,19 +94,19 @@ function SelectField({ label, value, onChange, options }) {
 
 function Modal({ title, onClose, onSave, saveLabel, saving, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h2 className="text-sm font-semibold text-gray-800">{title}</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-md hover:bg-gray-100 text-gray-400 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+      <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+          <button onClick={onClose} className="w-7 h-7 rounded-md hover:bg-surface-muted text-text-muted flex items-center justify-center cursor-pointer">
             <FontAwesomeIcon icon={faXmark} />
           </button>
         </div>
         <div className="p-6 space-y-4">{children}</div>
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100">
-          <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50">Cancel</button>
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border">
+          <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition-colors disabled:opacity-50 cursor-pointer">Cancel</button>
           <button onClick={onSave} disabled={saving}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition-colors disabled:opacity-60 flex items-center gap-2">
+            className="px-4 py-2 rounded-lg bg-primary hover:bg-emerald-700 text-primary-foreground text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 flex items-center gap-2 cursor-pointer">
             {saving && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[10px]" />}
             {saveLabel}
           </button>
@@ -115,19 +118,19 @@ function Modal({ title, onClose, onSave, saveLabel, saving, children }) {
 
 function DeleteConfirm({ name, onConfirm, onCancel, deleting }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <div className="w-11 h-11 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+      <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div className="w-11 h-11 rounded-full bg-red-500/15 text-danger flex items-center justify-center mx-auto mb-4">
           <FontAwesomeIcon icon={faTrash} />
         </div>
-        <h3 className="text-sm font-semibold text-gray-800 text-center mb-1">Delete?</h3>
-        <p className="text-xs text-gray-500 text-center mb-6">
-          <strong>{name}</strong> will be permanently removed. This cannot be undone.
+        <h3 className="text-sm font-semibold text-text-primary text-center mb-1">Delete?</h3>
+        <p className="text-xs text-text-muted text-center mb-6">
+          <strong className="text-text-primary">{name}</strong> will be permanently removed. This cannot be undone.
         </p>
         <div className="flex gap-3">
-          <button onClick={onCancel} disabled={deleting} className="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50">Cancel</button>
+          <button onClick={onCancel} disabled={deleting} className="flex-1 px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition-colors disabled:opacity-50 cursor-pointer">Cancel</button>
           <button onClick={onConfirm} disabled={deleting}
-            className="flex-1 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
+            className="flex-1 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer">
             {deleting && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[10px]" />}
             Delete
           </button>
@@ -140,8 +143,8 @@ function DeleteConfirm({ name, onConfirm, onCancel, deleting }) {
 function LoadingState() {
   return (
     <div className="flex flex-col items-center justify-center py-16 gap-3">
-      <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-500 text-2xl" />
-      <p className="text-xs text-gray-400">Loading…</p>
+      <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-2xl" />
+      <p className="text-xs text-text-muted">Loading…</p>
     </div>
   );
 }
@@ -149,12 +152,12 @@ function LoadingState() {
 function ErrorState({ message, onRetry }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 gap-3">
-      <div className="w-10 h-10 rounded-full bg-red-50 text-red-400 flex items-center justify-center">
+      <div className="w-10 h-10 rounded-full bg-red-500/10 text-danger flex items-center justify-center">
         <FontAwesomeIcon icon={faTriangleExclamation} />
       </div>
-      <p className="text-xs text-red-500 font-medium">{message}</p>
+      <p className="text-xs text-danger font-medium">{message}</p>
       <button onClick={onRetry}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 text-xs font-medium hover:bg-indigo-100 transition-colors">
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-primary text-xs font-medium hover:bg-emerald-500/20 transition-colors cursor-pointer">
         <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px]" /> Retry
       </button>
     </div>
@@ -162,20 +165,19 @@ function ErrorState({ message, onRetry }) {
 }
 
 // ── Bulk action bar (shown when rows are selected) ─────────────────────────────
-// Matches screenshot: inline "X selected" + outlined buttons + green "+" add btn
 function BulkBar({ count, onChangeStatus, onDelete, onAdd, showChangeStatus = true }) {
   const disabled = count === 0;
   return (
     <div className="ml-auto flex items-center gap-2 flex-wrap">
-      <span className={`text-xs font-medium whitespace-nowrap transition-colors ${disabled ? "text-gray-300" : "text-gray-500"}`}>
+      <span className={`text-xs font-medium whitespace-nowrap transition-colors ${disabled ? "text-text-muted/60" : "text-text-secondary"}`}>
         {count} selected
       </span>
       {showChangeStatus && (
         <button onClick={!disabled ? onChangeStatus : undefined} disabled={disabled}
           className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
             ${disabled
-              ? "border-gray-100 text-gray-300 bg-white cursor-not-allowed"
-              : "border-gray-200 text-gray-600 bg-white hover:border-indigo-300 hover:text-indigo-600 cursor-pointer"
+              ? "border-border text-text-muted/50 bg-surface cursor-not-allowed"
+              : "border-border text-text-secondary bg-surface hover:border-primary/50 hover:text-primary cursor-pointer"
             }`}>
           Change Status
         </button>
@@ -183,13 +185,13 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd, showChangeStatus = tr
       <button onClick={!disabled ? onDelete : undefined} disabled={disabled}
         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
           ${disabled
-            ? "border-gray-100 text-gray-300 bg-white cursor-not-allowed"
-            : "border-red-200 text-red-500 bg-white hover:bg-red-50 cursor-pointer"
+            ? "border-border text-text-muted/50 bg-surface cursor-not-allowed"
+            : "border-red-500/30 text-danger bg-surface hover:bg-red-500/10 cursor-pointer"
           }`}>
         Delete
       </button>
       <button onClick={onAdd}
-        className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-200 transition-colors">
+        className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-sm transition-colors cursor-pointer">
         <FontAwesomeIcon icon={faPlus} className="text-xs" />
       </button>
     </div>
@@ -342,17 +344,17 @@ function CountriesTab({ showToast }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+      <div className="bg-surface rounded-xl border border-border shadow-sm">
         {/* Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-gray-100">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border">
           <div className="relative flex-1 max-w-xs">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
             <Input placeholder="Search country or code…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="pl-8 h-8 text-xs" />
           </div>
           <div className="flex items-center gap-1.5">
             {["All", "Active", "Inactive"].map((s) => (
               <button key={s} onClick={() => { setStatusF(s); setPage(1); }}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${statusF === s ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-gray-500 border-gray-200 hover:border-indigo-300"}`}>{s}</button>
+                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${statusF === s ? "bg-primary text-primary-foreground border-primary" : "bg-surface text-text-secondary border-border hover:border-primary/50"}`}>{s}</button>
             ))}
           </div>
           <BulkBar count={selectedIds.size} onChangeStatus={handleBulkChangeStatus} onDelete={handleBulkDelete} onAdd={openAdd} />
@@ -363,34 +365,34 @@ function CountriesTab({ showToast }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/60">
+                  <tr className="border-b border-border bg-table-header">
                     <th className="px-4 py-3 w-8">
                       <input type="checkbox" checked={allPageSelected} onChange={handleSelectAll}
-                        className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600" />
+                        className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600" />
                     </th>
                     {["Country Name", "Code", "Status", "Actions"].map((h) => (
-                      <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">{h}</th>
+                      <th key={h} className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-border/60">
                   {pageRows.length === 0 ? (
-                    <tr><td colSpan={5} className="text-center py-10 text-xs text-gray-400">No countries found.</td></tr>
+                    <tr><td colSpan={5} className="text-center py-10 text-xs text-text-muted">No countries found.</td></tr>
                   ) : pageRows.map((row) => (
-                    <tr key={row.id} className={`hover:bg-gray-50/60 transition-colors ${selectedIds.has(row.id) ? "bg-indigo-50/40" : ""}`}>
+                    <tr key={row.id} className={`hover:bg-surface-muted/70 transition-colors ${selectedIds.has(row.id) ? "bg-emerald-500/10" : ""}`}>
                       <td className="px-4 py-3">
                         <input type="checkbox" checked={selectedIds.has(row.id)} onChange={() => handleSelectRow(row.id)}
-                          className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600" />
+                          className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600" />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-500 flex items-center justify-center shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-500/15 text-primary flex items-center justify-center shrink-0">
                             <FontAwesomeIcon icon={faGlobe} className="text-xs" />
                           </div>
-                          <span className="text-xs font-medium text-gray-800">{row.name}</span>
+                          <span className="text-xs font-medium text-text-primary">{row.name}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3"><span className="text-xs font-mono font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">{row.code || "—"}</span></td>
+                      <td className="px-4 py-3"><span className="text-xs font-mono font-semibold text-text-primary bg-surface-muted border border-border px-2 py-0.5 rounded">{row.code || "—"}</span></td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusCls[row.status]}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${statusDot[row.status]}`} />{row.status}
@@ -399,15 +401,15 @@ function CountriesTab({ showToast }) {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <button onClick={() => toggleStatus(row)} title="Change Status"
-                            className="w-7 h-7 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center hover:bg-amber-100 transition-colors">
+                            className="w-7 h-7 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center hover:bg-amber-500/25 transition-colors cursor-pointer">
                             <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
                           </button>
                           <button onClick={() => openEdit(row)} title="Edit"
-                            className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors">
+                            className="w-7 h-7 rounded-md bg-emerald-500/15 text-primary flex items-center justify-center hover:bg-emerald-500/25 transition-colors cursor-pointer">
                             <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                           </button>
                           <button onClick={() => setDelTarget(row)} title="Delete"
-                            className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors">
+                            className="w-7 h-7 rounded-md bg-red-500/15 text-danger flex items-center justify-center hover:bg-red-500/25 transition-colors cursor-pointer">
                             <FontAwesomeIcon icon={faTrash} className="text-xs" />
                           </button>
                         </div>
@@ -595,21 +597,21 @@ function StatesTab({ showToast }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-gray-100 flex-wrap">
+      <div className="bg-surface rounded-xl border border-border shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border flex-wrap">
           <div className="relative flex-1 max-w-xs">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
             <Input placeholder="Search state or code…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="pl-8 h-8 text-xs" />
           </div>
           <select value={countryF} onChange={(e) => { setCountryF(e.target.value); setPage(1); }}
-            className="border border-gray-200 rounded-lg px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-indigo-400 h-8">
+            className="border border-border bg-input-bg rounded-lg px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary h-8">
             <option value="All">All Countries</option>
             {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <div className="flex items-center gap-1.5">
             {["All", "Active", "Inactive"].map((s) => (
               <button key={s} onClick={() => { setStatusF(s); setPage(1); }}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${statusF === s ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-gray-500 border-gray-200 hover:border-indigo-300"}`}>{s}</button>
+                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${statusF === s ? "bg-primary text-primary-foreground border-primary" : "bg-surface text-text-secondary border-border hover:border-primary/50"}`}>{s}</button>
             ))}
           </div>
           <BulkBar count={selectedIds.size} onChangeStatus={handleBulkChangeStatus} onDelete={handleBulkDelete} onAdd={openAdd} />
@@ -620,35 +622,35 @@ function StatesTab({ showToast }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/60">
+                  <tr className="border-b border-border bg-table-header">
                     <th className="px-4 py-3 w-8">
                       <input type="checkbox" checked={allPageSelected} onChange={handleSelectAll}
-                        className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600" />
+                        className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600" />
                     </th>
                     {["State Name", "Code", "Country", "Status", "Actions"].map((h) => (
-                      <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">{h}</th>
+                      <th key={h} className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-border/60">
                   {pageRows.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center py-10 text-xs text-gray-400">No states found.</td></tr>
+                    <tr><td colSpan={6} className="text-center py-10 text-xs text-text-muted">No states found.</td></tr>
                   ) : pageRows.map((row) => (
-                    <tr key={row.id} className={`hover:bg-gray-50/60 transition-colors ${selectedIds.has(row.id) ? "bg-indigo-50/40" : ""}`}>
+                    <tr key={row.id} className={`hover:bg-surface-muted/70 transition-colors ${selectedIds.has(row.id) ? "bg-emerald-500/10" : ""}`}>
                       <td className="px-4 py-3">
                         <input type="checkbox" checked={selectedIds.has(row.id)} onChange={() => handleSelectRow(row.id)}
-                          className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600" />
+                          className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600" />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-500/15 text-primary flex items-center justify-center shrink-0">
                             <FontAwesomeIcon icon={faMapMarkedAlt} className="text-xs" />
                           </div>
-                          <span className="text-xs font-medium text-gray-800">{row.name}</span>
+                          <span className="text-xs font-medium text-text-primary">{row.name}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3"><span className="text-xs font-mono font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">{row.code || "—"}</span></td>
-                      <td className="px-4 py-3 text-xs text-gray-600">{countryMap[row.countryId] ?? "—"}</td>
+                      <td className="px-4 py-3"><span className="text-xs font-mono font-semibold text-text-primary bg-surface-muted border border-border px-2 py-0.5 rounded">{row.code || "—"}</span></td>
+                      <td className="px-4 py-3 text-xs text-text-secondary">{countryMap[row.countryId] ?? "—"}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusCls[row.status]}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${statusDot[row.status]}`} />{row.status}
@@ -657,15 +659,15 @@ function StatesTab({ showToast }) {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <button onClick={() => toggleStatus(row)} title="Change Status"
-                            className="w-7 h-7 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center hover:bg-amber-100 transition-colors">
+                            className="w-7 h-7 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center hover:bg-amber-500/25 transition-colors cursor-pointer">
                             <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
                           </button>
                           <button onClick={() => openEdit(row)} title="Edit"
-                            className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors">
+                            className="w-7 h-7 rounded-md bg-emerald-500/15 text-primary flex items-center justify-center hover:bg-emerald-500/25 transition-colors cursor-pointer">
                             <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                           </button>
                           <button onClick={() => setDelTarget(row)} title="Delete"
-                            className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors">
+                            className="w-7 h-7 rounded-md bg-red-500/15 text-danger flex items-center justify-center hover:bg-red-500/25 transition-colors cursor-pointer">
                             <FontAwesomeIcon icon={faTrash} className="text-xs" />
                           </button>
                         </div>
@@ -683,13 +685,13 @@ function StatesTab({ showToast }) {
       {modal && (
         <Modal title={modal.mode === "add" ? "Add State" : "Edit State"} onClose={() => { setModal(null); setModalErrors({}); }} onSave={save} saveLabel={modal.mode === "add" ? "Add State" : "Save Changes"} saving={saving}>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Country *</label>
+            <label className="block text-xs font-semibold text-text-secondary mb-1.5">Country *</label>
             <select value={modal.data.countryId} onChange={(e) => setF("countryId", e.target.value)}
-              className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${modalErrors.countryId ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}>
+              className={`w-full border bg-input-bg rounded-lg px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 ${modalErrors.countryId ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"}`}>
               <option value="">— Select Country —</option>
               {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            {modalErrors.countryId && <p className="text-[11px] text-red-500 mt-1">{modalErrors.countryId}</p>}
+            {modalErrors.countryId && <p className="text-[11px] text-danger mt-1">{modalErrors.countryId}</p>}
           </div>
           <Field label="State Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. Maharashtra" error={modalErrors.name} />
           <Field label="State Code" value={modal.data.code} onChange={(v) => setF("code", v.toUpperCase())} placeholder="e.g. MH" error={modalErrors.code} />
@@ -878,26 +880,26 @@ function CitiesTab({ showToast }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-gray-100 flex-wrap">
+      <div className="bg-surface rounded-xl border border-border shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border flex-wrap">
           <div className="relative flex-1 max-w-xs">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
             <Input placeholder="Search city or pincode…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="pl-8 h-8 text-xs" />
           </div>
           <select value={countryF} onChange={(e) => { setCountryF(e.target.value); setStateF("All"); setPage(1); }}
-            className="border border-gray-200 rounded-lg px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-indigo-400 h-8">
+            className="border border-border bg-input-bg rounded-lg px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary h-8">
             <option value="All">All Countries</option>
             {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <select value={stateF} onChange={(e) => { setStateF(e.target.value); setPage(1); }}
-            className="border border-gray-200 rounded-lg px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-indigo-400 h-8">
+            className="border border-border bg-input-bg rounded-lg px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary h-8">
             <option value="All">All States</option>
             {availableStates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <div className="flex items-center gap-1.5">
             {["All", "Active", "Inactive"].map((s) => (
               <button key={s} onClick={() => { setStatusF(s); setPage(1); }}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${statusF === s ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-gray-500 border-gray-200 hover:border-indigo-300"}`}>{s}</button>
+                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${statusF === s ? "bg-primary text-primary-foreground border-primary" : "bg-surface text-text-secondary border-border hover:border-primary/50"}`}>{s}</button>
             ))}
           </div>
           <BulkBar count={selectedIds.size} onChangeStatus={handleBulkChangeStatus} onDelete={handleBulkDelete} onAdd={openAdd} />
@@ -908,38 +910,38 @@ function CitiesTab({ showToast }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/60">
+                  <tr className="border-b border-border bg-table-header">
                     <th className="px-4 py-3 w-8">
                       <input type="checkbox" checked={allPageSelected} onChange={handleSelectAll}
-                        className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600" />
+                        className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600" />
                     </th>
                     {["City Name", "Pincode", "State", "Country", "Status", "Actions"].map((h) => (
-                      <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">{h}</th>
+                      <th key={h} className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-border/60">
                   {pageRows.length === 0 ? (
-                    <tr><td colSpan={7} className="text-center py-10 text-xs text-gray-400">No cities found.</td></tr>
+                    <tr><td colSpan={7} className="text-center py-10 text-xs text-text-muted">No cities found.</td></tr>
                   ) : pageRows.map((row) => {
                     const st = stateMap[row.stateId];
                     return (
-                      <tr key={row.id} className={`hover:bg-gray-50/60 transition-colors ${selectedIds.has(row.id) ? "bg-indigo-50/40" : ""}`}>
+                      <tr key={row.id} className={`hover:bg-surface-muted/70 transition-colors ${selectedIds.has(row.id) ? "bg-emerald-500/10" : ""}`}>
                         <td className="px-4 py-3">
                           <input type="checkbox" checked={selectedIds.has(row.id)} onChange={() => handleSelectRow(row.id)}
-                            className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600" />
+                            className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600" />
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                               <FontAwesomeIcon icon={faCity} className="text-xs" />
                             </div>
-                            <span className="text-xs font-medium text-gray-800">{row.name}</span>
+                            <span className="text-xs font-medium text-text-primary">{row.name}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3"><span className="text-xs font-mono text-gray-500">{row.pincode || "—"}</span></td>
-                        <td className="px-4 py-3 text-xs text-gray-600">{st?.name ?? "—"}</td>
-                        <td className="px-4 py-3 text-xs text-gray-600">{st ? (countryMap[st.countryId] ?? "—") : "—"}</td>
+                        <td className="px-4 py-3"><span className="text-xs font-mono text-text-muted">{row.pincode || "—"}</span></td>
+                        <td className="px-4 py-3 text-xs text-text-secondary">{st?.name ?? "—"}</td>
+                        <td className="px-4 py-3 text-xs text-text-secondary">{st ? (countryMap[st.countryId] ?? "—") : "—"}</td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusCls[row.status]}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${statusDot[row.status]}`} />{row.status}
@@ -948,15 +950,15 @@ function CitiesTab({ showToast }) {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <button onClick={() => toggleStatus(row)} title="Change Status"
-                              className="w-7 h-7 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center hover:bg-amber-100 transition-colors">
+                              className="w-7 h-7 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center hover:bg-amber-500/25 transition-colors cursor-pointer">
                               <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
                             </button>
                             <button onClick={() => openEdit(row)} title="Edit"
-                              className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors">
+                              className="w-7 h-7 rounded-md bg-emerald-500/15 text-primary flex items-center justify-center hover:bg-emerald-500/25 transition-colors cursor-pointer">
                               <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                             </button>
                             <button onClick={() => setDelTarget(row)} title="Delete"
-                              className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors">
+                              className="w-7 h-7 rounded-md bg-red-500/15 text-danger flex items-center justify-center hover:bg-red-500/25 transition-colors cursor-pointer">
                               <FontAwesomeIcon icon={faTrash} className="text-xs" />
                             </button>
                           </div>
@@ -975,21 +977,21 @@ function CitiesTab({ showToast }) {
       {modal && (
         <Modal title={modal.mode === "add" ? "Add City" : "Edit City"} onClose={() => { setModal(null); setModalErrors({}); }} onSave={save} saveLabel={modal.mode === "add" ? "Add City" : "Save Changes"} saving={saving}>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Country</label>
+            <label className="block text-xs font-semibold text-text-secondary mb-1.5">Country</label>
             <select value={modalCountry} onChange={(e) => { setModalCountry(e.target.value); setF("stateId", ""); }}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              className="w-full border border-border bg-input-bg rounded-lg px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
               <option value="All">— Select Country —</option>
               {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">State *</label>
+            <label className="block text-xs font-semibold text-text-secondary mb-1.5">State *</label>
             <select value={modal.data.stateId} onChange={(e) => setF("stateId", e.target.value)}
-              className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${modalErrors.stateId ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}>
+              className={`w-full border bg-input-bg rounded-lg px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 ${modalErrors.stateId ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"}`}>
               <option value="">— Select State —</option>
               {modalStates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            {modalErrors.stateId && <p className="text-[11px] text-red-500 mt-1">{modalErrors.stateId}</p>}
+            {modalErrors.stateId && <p className="text-[11px] text-danger mt-1">{modalErrors.stateId}</p>}
           </div>
           <Field label="City Name *" value={modal.data.name} onChange={(v) => setF("name", v)} placeholder="e.g. Mumbai" error={modalErrors.name} />
           <Field label="Pincode / ZIP" value={modal.data.pincode} onChange={(v) => setF("pincode", v)} placeholder="e.g. 400001" error={modalErrors.pincode} />
@@ -1017,14 +1019,14 @@ export default function LocationPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-gray-800">Location Master</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Manage countries, states, and cities used across the platform</p>
+          <h1 className="text-lg font-semibold text-text-primary">Location Master</h1>
+          <p className="text-xs text-text-muted mt-0.5">Manage countries, states, and cities used across the platform</p>
         </div>
       </div>
-      <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl w-fit">
+      <div className="flex items-center gap-1 bg-surface-muted border border-border p-1 rounded-xl w-fit">
         {TABS.map((tab) => (
           <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${activeTab === tab.key ? "bg-white text-indigo-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${activeTab === tab.key ? "bg-surface text-primary shadow-sm" : "text-text-muted hover:text-text-primary"}`}>
             <FontAwesomeIcon icon={tab.icon} className="text-[11px]" />
             {tab.label}
           </button>

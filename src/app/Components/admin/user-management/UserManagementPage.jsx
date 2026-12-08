@@ -215,20 +215,20 @@ export default function UserManagementPage() {
       {/* ── Breadcrumb & Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Customers Management</h1>
-          <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
-            <span className="text-emerald-600 font-medium">Dashboard</span>
-            <span className="text-gray-400">/</span>
-            <span className="text-gray-500">Users Management</span>
-            <span className="text-gray-400">/</span>
-            <span className="text-gray-500">Customers</span>
+          <h1 className="text-2xl font-bold text-text-primary">Customers Management</h1>
+          <div className="text-xs text-text-muted mt-1 flex items-center gap-1.5">
+            <span className="text-primary font-medium">Dashboard</span>
+            <span className="text-text-muted">/</span>
+            <span className="text-text-muted">Users Management</span>
+            <span className="text-text-muted">/</span>
+            <span className="text-text-muted">Customers</span>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-2 flex items-center gap-2 w-fit">
-          <FontAwesomeIcon icon={faUsers} className="text-xs text-emerald-600" />
-          <span className="text-xs font-semibold text-gray-800">Customers</span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+        <div className="bg-surface rounded-xl border border-border shadow-sm px-4 py-2 flex items-center gap-2 w-fit">
+          <FontAwesomeIcon icon={faUsers} className="text-xs text-primary" />
+          <span className="text-xs font-semibold text-text-primary">Customers</span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             {totalRecords}
           </span>
         </div>
@@ -236,47 +236,47 @@ export default function UserManagementPage() {
 
       {/* ── 4 KPI Stats Metric Cards ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-emerald-500/10 text-primary flex items-center justify-center text-lg shrink-0">
             <FontAwesomeIcon icon={faUsers} />
           </div>
           <div>
-            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Total Customers</p>
-            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.total}</p>
-            <p className="text-[10px] text-emerald-600 mt-0.5">Matching filter</p>
+            <p className="text-[11px] font-medium text-text-muted uppercase tracking-wide">Total Customers</p>
+            <p className="text-xl font-bold text-text-primary mt-0.5">{customerStats.total}</p>
+            <p className="text-[10px] text-primary mt-0.5">Matching filter</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-emerald-500/10 text-primary flex items-center justify-center text-lg shrink-0">
             <FontAwesomeIcon icon={faUserCheck} />
           </div>
           <div>
-            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Active (Page)</p>
-            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.active}</p>
-            <p className="text-[10px] text-emerald-600 mt-0.5">Ready to order</p>
+            <p className="text-[11px] font-medium text-text-muted uppercase tracking-wide">Active (Page)</p>
+            <p className="text-xl font-bold text-text-primary mt-0.5">{customerStats.active}</p>
+            <p className="text-[10px] text-primary mt-0.5">Ready to order</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">
             <FontAwesomeIcon icon={faPhone} />
           </div>
           <div>
-            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">With Phone (Page)</p>
-            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.withPhone}</p>
-            <p className="text-[10px] text-amber-600 mt-0.5">Contact number added</p>
+            <p className="text-[11px] font-medium text-text-muted uppercase tracking-wide">With Phone (Page)</p>
+            <p className="text-xl font-bold text-text-primary mt-0.5">{customerStats.withPhone}</p>
+            <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">Contact number added</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-red-50 text-red-500 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-lg bg-red-500/10 text-danger flex items-center justify-center text-lg shrink-0">
             <FontAwesomeIcon icon={faUserXmark} />
           </div>
           <div>
-            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Inactive (Page)</p>
-            <p className="text-xl font-bold text-gray-800 mt-0.5">{customerStats.inactive}</p>
-            <p className="text-[10px] text-red-500 mt-0.5">Restricted access</p>
+            <p className="text-[11px] font-medium text-text-muted uppercase tracking-wide">Inactive (Page)</p>
+            <p className="text-xl font-bold text-text-primary mt-0.5">{customerStats.inactive}</p>
+            <p className="text-[10px] text-danger mt-0.5">Restricted access</p>
           </div>
         </div>
       </div>

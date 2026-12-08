@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { adminApi as api, clearToken, initAuthHeader } from '@/lib/adminApi'
 import { getApiError, getApiSuccess, getFieldErrors, isApiSuccess, validateImageFile } from '@/lib/apiError'
 import { useRouter } from 'next/navigation'
+import ThemeSwitcher from './shared/ThemeSwitcher'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function getInitials(name = '') {
@@ -13,7 +14,7 @@ function getInitials(name = '') {
 function InputField({ label, id, type = 'text', value, onChange, disabled, placeholder, error }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs font-medium text-gray-500 uppercase tracking-wide">{label}</label>
+      <label htmlFor={id} className="text-xs font-medium text-text-muted uppercase tracking-wide">{label}</label>
       <input
         id={id}
         type={type}
@@ -21,23 +22,23 @@ function InputField({ label, id, type = 'text', value, onChange, disabled, place
         onChange={onChange}
         disabled={disabled}
         placeholder={placeholder || label}
-        className={`h-9 px-3 rounded-lg border text-sm text-gray-700 bg-white outline-none transition
-          ${disabled ? 'bg-gray-50 text-gray-400 cursor-not-allowed border-gray-100' : 'border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50'}
-          ${error ? 'border-red-400 focus:border-red-400 focus:ring-red-50' : ''}
+        className={`h-9 px-3 rounded-lg border text-sm text-text-primary bg-input-bg placeholder:text-text-muted outline-none transition
+          ${disabled ? 'bg-surface-muted text-text-muted cursor-not-allowed border-border/70' : 'border-border focus:border-primary focus:ring-2 focus:ring-primary/15'}
+          ${error ? 'border-danger focus:border-danger focus:ring-danger/15' : ''}
         `}
       />
-      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-danger">{error}</p>}
     </div>
   )
 }
 
 function Section({ title, description, action, children }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-xs overflow-hidden">
-      <div className="px-6 py-4 border-b border-gray-50 flex items-center justify-between gap-3">
+    <div className="bg-surface rounded-xl border border-border shadow-xs overflow-hidden">
+      <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-gray-800">{title}</h2>
-          {description && <p className="text-xs text-gray-400 mt-0.5">{description}</p>}
+          <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+          {description && <p className="text-xs text-text-muted mt-0.5">{description}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
@@ -304,7 +305,7 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
     return (
       <div className="max-w-3xl mx-auto space-y-4 animate-pulse">
         {[80, 200, 260, 180].map((h, i) => (
-          <div key={i} className="bg-white rounded-xl border border-gray-100" style={{ height: h }} />
+          <div key={i} className="bg-surface rounded-xl border border-border" style={{ height: h }} />
         ))}
       </div>
     )
@@ -369,7 +370,7 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
               <button
                 id="edit-profile-btn"
                 onClick={() => { savedProfile.current = { ...profile }; setIsEditing(true) }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-xs font-semibold transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/20 text-primary text-xs font-semibold transition"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 Edit Profile
@@ -406,7 +407,7 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
             id="cancel-profile-btn"
             onClick={handleCancel}
             disabled={saving}
-            className="flex items-center gap-2 px-5 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 text-sm font-semibold transition disabled:opacity-60"
+            className="flex items-center gap-2 px-5 py-2 rounded-lg border border-border bg-surface hover:bg-surface-muted text-text-secondary text-sm font-semibold transition disabled:opacity-60 cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             Cancel
@@ -415,7 +416,7 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
             id="save-profile-btn"
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-200 transition disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary hover:bg-emerald-700 text-primary-foreground text-sm font-semibold shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {saving ? (
               <><svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Saving...</>
@@ -435,7 +436,7 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
             { key: 'confirm', label: 'Confirm Password', id: 'pwd-confirm'  },
           ].map(({ key, label, id }) => (
             <div key={key} className="flex flex-col gap-1">
-              <label htmlFor={id} className="text-xs font-medium text-gray-500 uppercase tracking-wide">{label}</label>
+              <label htmlFor={id} className="text-xs font-medium text-text-muted uppercase tracking-wide">{label}</label>
               <div className="relative">
                 <input
                   id={id}
@@ -443,18 +444,18 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
                   value={pwd[key]}
                   onChange={e => { setPwd(p => ({ ...p, [key]: e.target.value })); if (pwdErrors[key]) setPwdErrors(p => ({ ...p, [key]: '' })) }}
                   placeholder={label}
-                  className={`w-full h-9 px-3 pr-10 rounded-lg border text-sm text-gray-700 bg-white outline-none transition
-                    ${pwdErrors[key] ? 'border-red-400 focus:ring-red-50' : 'border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50'}`}
+                  className={`w-full h-9 px-3 pr-10 rounded-lg border text-sm text-text-primary bg-input-bg placeholder:text-text-muted outline-none transition
+                    ${pwdErrors[key] ? 'border-danger focus:ring-danger/15' : 'border-border focus:border-primary focus:ring-2 focus:ring-primary/15'}`}
                 />
                 <button type="button" onClick={() => setShowPwd(p => ({ ...p, [key]: !p[key] }))}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition">
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition">
                   {showPwd[key]
                     ? <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                     : <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                   }
                 </button>
               </div>
-              {pwdErrors[key] && <p className="text-[11px] text-red-500">{pwdErrors[key]}</p>}
+              {pwdErrors[key] && <p className="text-[11px] text-danger">{pwdErrors[key]}</p>}
             </div>
           ))}
 
@@ -462,7 +463,7 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
             <button
               onClick={handleChangePwd}
               disabled={pwdSaving}
-              className="flex items-center gap-2 px-5 py-2 rounded-lg bg-gray-800 hover:bg-gray-900 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary hover:bg-emerald-700 text-primary-foreground text-sm font-semibold shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
               {pwdSaving ? (
                 <><svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Updating...</>
@@ -471,6 +472,17 @@ const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d])\
               )}
             </button>
           </div>
+        </div>
+      </Section>
+
+      {/* ── Appearance ── */}
+      <Section title="Appearance" description="Choose how the admin panel looks across light and dark modes">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-text-primary">Theme Mode</p>
+            <p className="text-xs text-text-muted mt-0.5">Select Light, Dark, or match your system preference</p>
+          </div>
+          <ThemeSwitcher showLabels />
         </div>
       </Section>
     </div>

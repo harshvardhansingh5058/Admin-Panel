@@ -13,20 +13,20 @@ export default function DeleteConfirm({ target, onConfirm, onCancel, deleting = 
   const typeLabel = target.tab === "admins" ? "Administrator" : "User / Customer";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+      <div className="bg-surface border border-border rounded-xl shadow-2xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="p-6 text-center space-y-4">
           {/* Warning Icon Badge */}
-          <div className="w-12 h-12 rounded-full bg-red-50 text-red-500 mx-auto flex items-center justify-center text-lg">
+          <div className="w-12 h-12 rounded-full bg-red-500/15 text-danger mx-auto flex items-center justify-center text-lg">
             <FontAwesomeIcon icon={faTriangleExclamation} />
           </div>
 
           <div>
-            <h3 className="text-base font-semibold text-gray-800">
+            <h3 className="text-base font-semibold text-text-primary">
               Delete {isBulk ? `${count} ${typeLabel}s` : typeLabel}
             </h3>
-            <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-              Are you sure you want to delete <span className="font-semibold text-gray-700">"{name}"</span>? This action cannot be undone.
+            <p className="text-xs text-text-muted mt-1.5 leading-relaxed">
+              Are you sure you want to delete <span className="font-semibold text-text-primary">"{name}"</span>? This action cannot be undone.
             </p>
           </div>
 
@@ -35,7 +35,7 @@ export default function DeleteConfirm({ target, onConfirm, onCancel, deleting = 
               type="button"
               onClick={onCancel}
               disabled={deleting}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition cursor-pointer"
             >
               Cancel
             </button>

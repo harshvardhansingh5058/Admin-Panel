@@ -32,22 +32,22 @@ export default function CatalogPagination({
   const pages = getPages();
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-white select-none shrink-0 rounded-b-xl">
-      <div className="text-xs text-gray-500">
+    <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-surface select-none shrink-0 rounded-b-xl">
+      <div className="text-xs text-text-muted">
         {count !== null ? (
           count === 0 ? (
             <span>No records found</span>
           ) : (
             <span>
-              Showing <strong className="font-semibold text-gray-800">{start}</strong> to{" "}
-              <strong className="font-semibold text-gray-800">{end}</strong> of{" "}
-              <strong className="font-semibold text-gray-800">{count}</strong> records
+              Showing <strong className="font-semibold text-text-primary">{start}</strong> to{" "}
+              <strong className="font-semibold text-text-primary">{end}</strong> of{" "}
+              <strong className="font-semibold text-text-primary">{count}</strong> records
             </span>
           )
         ) : (
           <span>
-            Page <strong className="font-semibold text-gray-800">{page}</strong> of{" "}
-            <strong className="font-semibold text-gray-800">{safeTotalPages}</strong>
+            Page <strong className="font-semibold text-text-primary">{page}</strong> of{" "}
+            <strong className="font-semibold text-text-primary">{safeTotalPages}</strong>
           </span>
         )}
       </div>
@@ -57,7 +57,7 @@ export default function CatalogPagination({
           type="button"
           onClick={() => onPageChange(Math.max(1, page - 1))}
           disabled={page <= 1}
-          className="w-7 h-7 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs transition-colors cursor-pointer"
+          className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-text-muted hover:bg-surface-muted disabled:opacity-30 disabled:cursor-not-allowed text-xs transition-colors cursor-pointer"
           title="Previous Page"
         >
           <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" />
@@ -65,7 +65,7 @@ export default function CatalogPagination({
 
         {pages.map((pg, idx) =>
           pg === "..." ? (
-            <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-xs text-gray-400 font-mono">
+            <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-xs text-text-muted font-mono">
               …
             </span>
           ) : (
@@ -76,8 +76,8 @@ export default function CatalogPagination({
               disabled={safeTotalPages <= 1 && pg === 1}
               className={`w-7 h-7 rounded-md text-xs font-medium border transition-colors ${
                 page === pg
-                  ? "bg-indigo-600 text-white border-indigo-600 shadow-xs cursor-default"
-                  : "border-gray-200 text-gray-600 hover:bg-gray-50 cursor-pointer"
+                  ? "bg-primary text-primary-foreground border-primary shadow-xs cursor-default"
+                  : "border-border text-text-secondary hover:bg-surface-muted cursor-pointer"
               }`}
             >
               {pg}
@@ -89,7 +89,7 @@ export default function CatalogPagination({
           type="button"
           onClick={() => onPageChange(Math.min(safeTotalPages, page + 1))}
           disabled={page >= safeTotalPages}
-          className="w-7 h-7 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs transition-colors cursor-pointer"
+          className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-text-muted hover:bg-surface-muted disabled:opacity-30 disabled:cursor-not-allowed text-xs transition-colors cursor-pointer"
           title="Next Page"
         >
           <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />

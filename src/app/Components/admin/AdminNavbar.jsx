@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { faBars } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useTheme } from '@/lib/useTheme'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +14,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { clearToken, adminApi } from '@/lib/adminApi'
 import { getApiError } from '@/lib/apiError'
+import ThemeSwitcher from './shared/ThemeSwitcher'
 
 function getInitials(name = '') {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'AD'
@@ -23,7 +23,6 @@ function getInitials(name = '') {
 export default function AdminNavbar({ onToggleSidebar }) {
   const router = useRouter()
   const [admin, setAdmin] = useState({ name: '', profileImage: '' })
-  const { isDark, toggleTheme } = useTheme()
 
   const fetchProfile = useCallback(() => {
     adminApi.get('/profile')
@@ -65,53 +64,28 @@ export default function AdminNavbar({ onToggleSidebar }) {
   }
 
   return (
-    <header className="h-16 w-full flex items-center justify-between px-5 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-white/10 shadow-sm sticky top-0 z-20">
+    <header className="h-16 w-full flex items-center justify-between px-5 bg-surface border-b border-border shadow-xs sticky top-0 z-20">
       {/* Left: sidebar toggle */}
       <button
+        type="button"
         onClick={onToggleSidebar}
         aria-label="Toggle sidebar"
-        className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-gray-100 transition"
+        className="w-9 h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-muted transition cursor-pointer"
       >
-        <FontAwesomeIcon icon={faBars} className="text-gray-700" />
+        <FontAwesomeIcon icon={faBars} />
       </button>
 
-      {/* Right: settings + profile dropdown */}
+      {/* Right: theme switch + profile dropdown */}
       <div className="flex items-center gap-3">
-        {/* Theme toggle — sun (light) / moon (dark) */}
-        <button
-          id="theme-toggle-btn"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition"
-        >
-          {isDark ? (
-            /* Sun icon */
-            <svg className="w-5 h-5 text-yellow-400 transition-transform duration-300 rotate-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="5"/>
-              <line x1="12" y1="1" x2="12" y2="3"/>
-              <line x1="12" y1="21" x2="12" y2="23"/>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-              <line x1="1" y1="12" x2="3" y2="12"/>
-              <line x1="21" y1="12" x2="23" y2="12"/>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-            </svg>
-          ) : (
-            /* Moon icon */
-            <svg className="w-5 h-5 text-gray-600 transition-transform duration-300" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-            </svg>
-          )}
-        </button>
+        <ThemeSwitcher />
 
         <DropdownMenu>
-          <DropdownMenuTrigger>
-            <Avatar className="w-9 h-9 cursor-pointer">
+          <DropdownMenuTrigger aria-label="Open profile menu">
+            <Avatar className="w-9 h-9 cursor-pointer border border-border">
               {admin.profileImage && (
                 <AvatarImage key={admin.profileImage} src={admin.profileImage} alt={admin.name} />
               )}
-              <AvatarFallback className="bg-indigo-600 text-white font-semibold text-sm">
+              <AvatarFallback className="bg-primary text-primary-foreground font-semibold text-sm">
                 {getInitials(admin.name)}
               </AvatarFallback>
             </Avatar>
@@ -120,8 +94,8 @@ export default function AdminNavbar({ onToggleSidebar }) {
             {admin.name && (
               <>
                 <div className="px-3 py-2">
-                  <p className="text-xs font-semibold text-gray-800 truncate">{admin.name}</p>
-                  <p className="text-[10px] text-gray-400">Administrator</p>
+                  <p className="text-xs font-semibold text-text-primary truncate">{admin.name}</p>
+                  <p className="text-[10px] text-text-muted">Administrator</p>
                 </div>
                 <DropdownMenuSeparator />
               </>
@@ -134,7 +108,7 @@ export default function AdminNavbar({ onToggleSidebar }) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-red-600 focus:text-red-600 cursor-pointer"
+              className="text-danger focus:text-danger cursor-pointer"
               onClick={handleLogout}
             >
               Logout
@@ -144,4 +118,4 @@ export default function AdminNavbar({ onToggleSidebar }) {
       </div>
     </header>
   );
-}
+}

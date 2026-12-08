@@ -72,7 +72,7 @@ function SidebarContent({ collapsed }) {
 
   return (
     <aside
-      className={`bg-[#1e2530] text-gray-300 sticky top-0 h-screen overflow-y-auto py-4 shrink-0 transition-all duration-300 select-none ${
+      className={`bg-sidebar-bg text-sidebar-text border-r border-white/10 sticky top-0 h-screen overflow-y-auto py-4 shrink-0 transition-all duration-300 select-none ${
         collapsed ? "w-16" : "w-64"
       }`}
     >
@@ -82,7 +82,15 @@ function SidebarContent({ collapsed }) {
             ? pathname === "/admin-panel"
             : pathname.startsWith(link.href);
 
-        if (link.hasSubmenu) {
+        const visibleChildren = link.hasSubmenu
+          ? (link.children ?? []).filter((sub) => !sub.hidden)
+          : [];
+
+        if (link.hasSubmenu && visibleChildren.length === 0) {
+          return null;
+        }
+
+        if (link.hasSubmenu && visibleChildren.length >= 2) {
           const isOpen = openMenus[link.label];
           return (
             <div key={link.label}>
@@ -92,7 +100,7 @@ function SidebarContent({ collapsed }) {
                   collapsed ? "justify-center px-0" : ""
                 } ${
                   isActive
-                    ? "bg-white/10 border-blue-500 text-white"
+                    ? "bg-white/10 border-emerald-500 text-white"
                     : "border-transparent hover:bg-white/5"
                 }`}
                 title={collapsed ? link.label : ""}
@@ -111,8 +119,8 @@ function SidebarContent({ collapsed }) {
 
               {/* Sub-menu items */}
               {!collapsed && isOpen && (
-                <div className="bg-[#181d26] py-1.5 space-y-0.5">
-                  {link.children.filter((sub) => !sub.hidden).map((sub) => {
+                <div className="bg-black/20 py-1.5 space-y-0.5">
+                  {visibleChildren.map((sub) => {
                     const isSubActive =
                       isActive &&
                       (currentTab === sub.tabKey ||
@@ -139,14 +147,19 @@ function SidebarContent({ collapsed }) {
           );
         }
 
+        const directHref =
+          link.hasSubmenu && visibleChildren.length === 1
+            ? visibleChildren[0].href
+            : link.href;
+
         return (
-          <Link href={link.href} key={link.label}>
+          <Link href={directHref} key={link.label}>
             <div
               className={`flex items-center justify-between px-5 py-3 text-sm border-l-4 transition-colors ${
                 collapsed ? "justify-center px-0" : ""
               } ${
                 isActive
-                  ? "bg-white/10 border-blue-500 text-white"
+                  ? "bg-white/10 border-emerald-500 text-white"
                   : "border-transparent hover:bg-white/5"
               }`}
               title={collapsed ? link.label : ""}
@@ -168,7 +181,7 @@ function SidebarContent({ collapsed }) {
 
 export default function AdminSidebar(props) {
   return (
-    <Suspense fallback={<aside className="bg-[#1e2530] text-gray-300 w-64 h-screen" />}>
+    <Suspense fallback={<aside className="bg-sidebar-bg text-sidebar-text w-64 h-screen" />}>
       <SidebarContent {...props} />
     </Suspense>
   );

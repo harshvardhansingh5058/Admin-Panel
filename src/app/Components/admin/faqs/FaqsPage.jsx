@@ -37,29 +37,29 @@ function authHeaders() {
 const PER_PAGE = 15;
 
 const statusCls = {
-  Active:   "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Inactive: "bg-gray-100 text-gray-500 border-gray-200",
+  Active:   "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+  Inactive: "bg-surface-muted text-text-muted border-border",
 };
 const statusDot = {
   Active:   "bg-emerald-500",
-  Inactive: "bg-gray-400",
+  Inactive: "bg-text-muted",
 };
 
 // Category badge colors
 const CAT_PALETTE = [
-  "bg-indigo-50 text-indigo-700 border-indigo-200",
-  "bg-amber-50 text-amber-700 border-amber-200",
-  "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "bg-blue-50 text-blue-700 border-blue-200",
-  "bg-purple-50 text-purple-700 border-purple-200",
-  "bg-rose-50 text-rose-700 border-rose-200",
-  "bg-teal-50 text-teal-700 border-teal-200",
-  "bg-orange-50 text-orange-700 border-orange-200",
+  "bg-emerald-500/10 text-primary border-emerald-500/25",
+  "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+  "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25",
+  "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25",
+  "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
+  "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/25",
+  "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/25",
 ];
 const catColorCache = {};
 let catColorIdx = 0;
 function catColor(cat) {
-  if (!cat) return "bg-gray-100 text-gray-600 border-gray-200";
+  if (!cat) return "bg-surface-muted text-text-secondary border-border";
   if (!catColorCache[cat]) {
     catColorCache[cat] = CAT_PALETTE[catColorIdx % CAT_PALETTE.length];
     catColorIdx++;
@@ -72,13 +72,13 @@ function Pagination({ page, totalPages, setPage }) {
   if (totalPages <= 1) return null;
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-      <p className="text-xs text-gray-400">Page {page} of {totalPages}</p>
+    <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+      <p className="text-xs text-text-muted">Page {page} of {totalPages}</p>
       <div className="flex items-center gap-1">
         <button
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page === 1}
-          className="w-7 h-7 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-text-muted hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" />
         </button>
@@ -86,10 +86,10 @@ function Pagination({ page, totalPages, setPage }) {
           <button
             key={pg}
             onClick={() => setPage(pg)}
-            className={`w-7 h-7 rounded-md text-xs font-medium border transition-colors ${
+            className={`w-7 h-7 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
               page === pg
-                ? "bg-indigo-600 text-white border-indigo-600"
-                : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "border-border text-text-secondary hover:bg-surface-muted"
             }`}
           >
             {pg}
@@ -98,7 +98,7 @@ function Pagination({ page, totalPages, setPage }) {
         <button
           onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           disabled={page === totalPages}
-          className="w-7 h-7 rounded-md border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-text-muted hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />
         </button>
@@ -110,8 +110,8 @@ function Pagination({ page, totalPages, setPage }) {
 function LoadingState() {
   return (
     <div className="flex flex-col items-center justify-center py-16 gap-3">
-      <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-500 text-2xl" />
-      <p className="text-xs text-gray-400">Loading FAQs…</p>
+      <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-2xl" />
+      <p className="text-xs text-text-muted">Loading FAQs…</p>
     </div>
   );
 }
@@ -119,13 +119,13 @@ function LoadingState() {
 function ErrorState({ message, onRetry }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 gap-3">
-      <div className="w-10 h-10 rounded-full bg-red-50 text-red-400 flex items-center justify-center">
+      <div className="w-10 h-10 rounded-full bg-red-500/10 text-danger flex items-center justify-center">
         <FontAwesomeIcon icon={faTriangleExclamation} />
       </div>
-      <p className="text-xs text-red-500 font-medium">{message}</p>
+      <p className="text-xs text-danger font-medium">{message}</p>
       <button
         onClick={onRetry}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 text-xs font-medium hover:bg-indigo-100 transition-colors"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-primary text-xs font-medium hover:bg-emerald-500/20 transition-colors cursor-pointer"
       >
         <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px]" /> Retry
       </button>
@@ -135,27 +135,27 @@ function ErrorState({ message, onRetry }) {
 
 function Modal({ title, onClose, onSave, saveLabel, saving, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h2 className="text-sm font-semibold text-gray-800">{title}</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-md hover:bg-gray-100 text-gray-400 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+      <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+          <button onClick={onClose} className="w-7 h-7 rounded-md hover:bg-surface-muted text-text-muted flex items-center justify-center cursor-pointer">
             <FontAwesomeIcon icon={faXmark} />
           </button>
         </div>
         <div className="p-6 space-y-4">{children}</div>
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border">
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
+            className="px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition-colors disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={onSave}
             disabled={saving}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition-colors disabled:opacity-60 flex items-center gap-2"
+            className="px-4 py-2 rounded-lg bg-primary hover:bg-emerald-700 text-primary-foreground text-xs font-semibold shadow-sm transition-colors disabled:opacity-60 flex items-center gap-2 cursor-pointer"
           >
             {saving && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[10px]" />}
             {saveLabel}
@@ -168,27 +168,27 @@ function Modal({ title, onClose, onSave, saveLabel, saving, children }) {
 
 function DeleteConfirm({ name, onConfirm, onCancel, deleting }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <div className="w-11 h-11 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+      <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div className="w-11 h-11 rounded-full bg-red-500/15 text-danger flex items-center justify-center mx-auto mb-4">
           <FontAwesomeIcon icon={faTrash} />
         </div>
-        <h3 className="text-sm font-semibold text-gray-800 text-center mb-1">Delete FAQ?</h3>
-        <p className="text-xs text-gray-500 text-center mb-6">
-          <strong>{name}</strong> will be removed.
+        <h3 className="text-sm font-semibold text-text-primary text-center mb-1">Delete FAQ?</h3>
+        <p className="text-xs text-text-muted text-center mb-6">
+          <strong className="text-text-primary">{name}</strong> will be removed.
         </p>
         <div className="flex gap-3">
           <button
             onClick={onCancel}
             disabled={deleting}
-            className="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
+            className="flex-1 px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition-colors disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
             disabled={deleting}
-            className="flex-1 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+            className="flex-1 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
           >
             {deleting && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-[10px]" />}
             Delete
@@ -203,7 +203,7 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd }) {
   const disabled = count === 0;
   return (
     <div className="ml-auto flex items-center gap-2 flex-wrap">
-      <span className={`text-xs font-medium whitespace-nowrap transition-colors ${disabled ? "text-gray-300" : "text-gray-500"}`}>
+      <span className={`text-xs font-medium whitespace-nowrap transition-colors ${disabled ? "text-text-muted/60" : "text-text-secondary"}`}>
         {count} selected
       </span>
       <button
@@ -211,8 +211,8 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd }) {
         disabled={disabled}
         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
           disabled
-            ? "border-gray-100 text-gray-300 bg-white cursor-not-allowed"
-            : "border-gray-200 text-gray-600 bg-white hover:border-indigo-300 hover:text-indigo-600 cursor-pointer"
+            ? "border-border text-text-muted/50 bg-surface cursor-not-allowed"
+            : "border-border text-text-secondary bg-surface hover:border-primary/50 hover:text-primary cursor-pointer"
         }`}
       >
         Change Status
@@ -222,15 +222,15 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd }) {
         disabled={disabled}
         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
           disabled
-            ? "border-gray-100 text-gray-300 bg-white cursor-not-allowed"
-            : "border-red-200 text-red-500 bg-white hover:bg-red-50 cursor-pointer"
+            ? "border-border text-text-muted/50 bg-surface cursor-not-allowed"
+            : "border-red-500/30 text-danger bg-surface hover:bg-red-500/10 cursor-pointer"
         }`}
       >
         Delete
       </button>
       <button
         onClick={onAdd}
-        className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-200 transition-colors"
+        className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-sm transition-colors cursor-pointer"
       >
         <FontAwesomeIcon icon={faPlus} className="text-xs" />
       </button>
@@ -242,15 +242,15 @@ function BulkBar({ count, onChangeStatus, onDelete, onAdd }) {
 function Field({ label, value, onChange, placeholder, type = "text", required = false, error }) {
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}{required && " *"}</label>
+      <label className="block text-xs font-semibold text-text-secondary mb-1.5">{label}{required && " *"}</label>
       <input
         type={type}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(type === "number" ? (e.target.value === "" ? 0 : Number(e.target.value)) : e.target.value)}
-        className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 transition ${error ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}
+        className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg placeholder:text-text-muted focus:outline-none focus:ring-2 transition ${error ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"}`}
       />
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+      {error && <p className="text-[11px] text-danger mt-1">{error}</p>}
     </div>
   );
 }
@@ -258,15 +258,15 @@ function Field({ label, value, onChange, placeholder, type = "text", required = 
 function TextAreaField({ label, value, onChange, placeholder, required = false, error }) {
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-600 mb-1.5">{label}{required && " *"}</label>
+      <label className="block text-xs font-semibold text-text-secondary mb-1.5">{label}{required && " *"}</label>
       <textarea
         rows={5}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 transition resize-y ${error ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}
+        className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg placeholder:text-text-muted focus:outline-none focus:ring-2 transition resize-y ${error ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"}`}
       />
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+      {error && <p className="text-[11px] text-danger mt-1">{error}</p>}
     </div>
   );
 }
@@ -569,13 +569,13 @@ export default function FaqsPage() {
       {actionFeedback && (
         <div className={`px-4 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all border ${
           actionFeedback.type === "error"
-            ? "bg-red-50 border-red-200 text-red-700"
-            : "bg-emerald-50 border-emerald-200 text-emerald-700"
+            ? "bg-red-500/10 border-red-500/25 text-danger"
+            : "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400"
         }`}>
           <span>{actionFeedback.message}</span>
           <button
             onClick={() => setActionFeedback(null)}
-            className={actionFeedback.type === "error" ? "text-red-500 hover:text-red-700" : "text-emerald-500 hover:text-emerald-700"}
+            className={actionFeedback.type === "error" ? "text-danger hover:opacity-75" : "text-primary hover:opacity-75"}
           >
             <FontAwesomeIcon icon={faXmark} />
           </button>
@@ -585,14 +585,14 @@ export default function FaqsPage() {
       {/* ── Header ── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-gray-800">FAQs</h1>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <h1 className="text-lg font-semibold text-text-primary">FAQs</h1>
+          <p className="text-xs text-text-muted mt-0.5">
             {totalRecords} total {totalRecords === 1 ? "record" : "records"} · Sorted by display order
           </p>
         </div>
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-sm shadow-indigo-200 transition-colors"
+          className="flex items-center gap-2 bg-primary hover:bg-emerald-700 text-primary-foreground text-xs font-semibold px-4 py-2 rounded-lg shadow-sm transition-colors cursor-pointer"
         >
           <FontAwesomeIcon icon={faPlus} className="text-[11px]" />
           Add FAQ
@@ -602,25 +602,25 @@ export default function FaqsPage() {
       {/* ── KPI Strip ── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: "Total Records", count: totalRecords,          color: "text-gray-800",   bg: "bg-white",      border: "border-gray-100" },
-          { label: "Active (Page)", count: activeCount,           color: "text-emerald-600",bg: "bg-emerald-50", border: "border-emerald-100" },
-          { label: "Inactive (Page)", count: inactiveCount,       color: "text-gray-500",   bg: "bg-gray-50",    border: "border-gray-100" },
-          { label: "Categories",    count: FAQ_CATEGORIES.length, color: "text-indigo-600", bg: "bg-indigo-50",  border: "border-indigo-100" },
+          { label: "Total Records", count: totalRecords,          color: "text-text-primary",   bg: "bg-surface",          border: "border-border" },
+          { label: "Active (Page)", count: activeCount,           color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20" },
+          { label: "Inactive (Page)", count: inactiveCount,       color: "text-text-secondary", bg: "bg-surface-muted",    border: "border-border" },
+          { label: "Categories",    count: FAQ_CATEGORIES.length, color: "text-primary",        bg: "bg-emerald-500/10", border: "border-emerald-500/20" },
         ].map((k) => (
           <div key={k.label} className={`${k.bg} border ${k.border} rounded-xl px-4 py-3`}>
             <p className={`text-2xl font-bold ${k.color}`}>{k.count}</p>
-            <p className="text-xs text-gray-500 mt-0.5">{k.label}</p>
+            <p className="text-xs text-text-muted mt-0.5">{k.label}</p>
           </div>
         ))}
       </div>
 
       {/* ── Table Card ── */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+      <div className="bg-surface rounded-xl border border-border shadow-sm">
         {/* Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-gray-100 flex-wrap">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border flex-wrap">
           {/* Search */}
           <div className="relative flex-1 max-w-xs">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
             <Input
               placeholder="Search question…"
               value={search}
@@ -639,7 +639,7 @@ export default function FaqsPage() {
               setCatF(e.target.value);
               setPage(1);
             }}
-            className="border border-gray-200 rounded-lg px-2 py-1 text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-indigo-400 h-8"
+            className="border border-border bg-input-bg rounded-lg px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-primary h-8"
           >
             <option value="">All Categories</option>
             {FAQ_CATEGORIES.map((c) => (
@@ -660,10 +660,10 @@ export default function FaqsPage() {
                   setStatusF(s.value);
                   setPage(1);
                 }}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
                   statusF === s.value
-                    ? "bg-indigo-600 text-white border-indigo-600"
-                    : "bg-white text-gray-500 border-gray-200 hover:border-indigo-300"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-surface text-text-secondary border-border hover:border-primary/50"
                 }`}
               >
                 {s.label}
@@ -690,48 +690,48 @@ export default function FaqsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/60">
+                  <tr className="border-b border-border bg-table-header">
                     <th className="px-4 py-3 w-8">
                       <input
                         type="checkbox"
                         checked={allPageSelected}
                         onChange={handleSelectAll}
-                        className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600"
+                        className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600"
                       />
                     </th>
                     {["Category", "Question", "Order", "Status", "Actions"].map((h) => (
                       <th
                         key={h}
-                        className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3"
+                        className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3"
                       >
                         {h}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-border/60">
                   {items.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="text-center py-14">
                         <div className="flex flex-col items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gray-50 text-gray-300 flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-surface-muted text-text-muted flex items-center justify-center">
                             <FontAwesomeIcon icon={faCircleQuestion} className="text-lg" />
                           </div>
-                          <p className="text-xs text-gray-400">No FAQs found.</p>
+                          <p className="text-xs text-text-muted">No FAQs found.</p>
                         </div>
                       </td>
                     </tr>
                   ) : (
                     items.map((row) => (
                       <React.Fragment key={row._id}>
-                        <tr className={`hover:bg-gray-50/60 transition-colors ${selectedIds.has(row._id) ? "bg-indigo-50/40" : ""}`}>
+                        <tr className={`hover:bg-surface-muted/70 transition-colors ${selectedIds.has(row._id) ? "bg-emerald-500/10" : ""}`}>
                           {/* Checkbox */}
                           <td className="px-4 py-3">
                             <input
                               type="checkbox"
                               checked={selectedIds.has(row._id)}
                               onChange={() => handleSelectRow(row._id)}
-                              className="w-3.5 h-3.5 rounded border-gray-300 text-indigo-600 cursor-pointer accent-indigo-600"
+                              className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600"
                             />
                           </td>
 
@@ -744,11 +744,11 @@ export default function FaqsPage() {
 
                           {/* Question */}
                           <td className="px-4 py-3 max-w-[340px]">
-                            <p className="text-xs font-medium text-gray-800 line-clamp-2 leading-relaxed">{row.question}</p>
+                            <p className="text-xs font-medium text-text-primary line-clamp-2 leading-relaxed">{row.question}</p>
                           </td>
 
                           {/* Order */}
-                          <td className="px-4 py-3 text-xs text-gray-500 text-center font-mono">
+                          <td className="px-4 py-3 text-xs text-text-muted text-center font-mono">
                             {row.order}
                           </td>
 
@@ -767,7 +767,7 @@ export default function FaqsPage() {
                               <button
                                 onClick={() => setExpanded(expanded === row._id ? null : row._id)}
                                 title="Preview Answer"
-                                className="w-7 h-7 rounded-md bg-gray-50 text-gray-500 flex items-center justify-center hover:bg-gray-100 transition-colors"
+                                className="w-7 h-7 rounded-md bg-surface-muted text-text-secondary flex items-center justify-center hover:bg-border/50 transition-colors cursor-pointer"
                               >
                                 <FontAwesomeIcon icon={expanded === row._id ? faChevronUp : faChevronDown} className="text-xs" />
                               </button>
@@ -776,7 +776,7 @@ export default function FaqsPage() {
                               <button
                                 onClick={() => toggleStatus(row)}
                                 title="Change Status"
-                                className="w-7 h-7 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center hover:bg-amber-100 transition-colors"
+                                className="w-7 h-7 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center hover:bg-amber-500/25 transition-colors cursor-pointer"
                               >
                                 <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
                               </button>
@@ -785,7 +785,7 @@ export default function FaqsPage() {
                               <button
                                 onClick={() => openEdit(row)}
                                 title="Edit FAQ"
-                                className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors"
+                                className="w-7 h-7 rounded-md bg-emerald-500/15 text-primary flex items-center justify-center hover:bg-emerald-500/25 transition-colors cursor-pointer"
                               >
                                 <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                               </button>
@@ -794,7 +794,7 @@ export default function FaqsPage() {
                               <button
                                 onClick={() => setDelTarget(row)}
                                 title="Delete FAQ"
-                                className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors"
+                                className="w-7 h-7 rounded-md bg-red-500/15 text-danger flex items-center justify-center hover:bg-red-500/25 transition-colors cursor-pointer"
                               >
                                 <FontAwesomeIcon icon={faTrash} className="text-xs" />
                               </button>
@@ -804,11 +804,11 @@ export default function FaqsPage() {
 
                         {/* Collapsible Answer */}
                         {expanded === row._id && (
-                          <tr className="bg-indigo-50/40">
+                          <tr className="bg-emerald-500/5">
                             <td />
                             <td colSpan={5} className="px-4 pb-4 pt-2">
-                              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Answer</p>
-                              <p className="text-xs text-gray-700 leading-relaxed whitespace-pre-wrap">{row.answer}</p>
+                              <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide mb-1.5">Answer</p>
+                              <p className="text-xs text-text-secondary leading-relaxed whitespace-pre-wrap">{row.answer}</p>
                             </td>
                           </tr>
                         )}
@@ -851,11 +851,11 @@ export default function FaqsPage() {
           />
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Category *</label>
+              <label className="block text-xs font-semibold text-text-secondary mb-1.5">Category *</label>
               <select
                 value={modal.data.category}
                 onChange={(e) => setF("category", e.target.value)}
-                className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${modalErrors.category ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-indigo-400"}`}
+                className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg focus:outline-none focus:ring-2 ${modalErrors.category ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"}`}
               >
                 {!FAQ_CATEGORIES.includes(modal.data.category) && modal.data.category && (
                   <option value={modal.data.category}>{modal.data.category}</option>
@@ -864,7 +864,7 @@ export default function FaqsPage() {
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
-              {modalErrors.category && <p className="text-[11px] text-red-500 mt-1">{modalErrors.category}</p>}
+              {modalErrors.category && <p className="text-[11px] text-danger mt-1">{modalErrors.category}</p>}
             </div>
             <div>
               <Field
@@ -878,11 +878,11 @@ export default function FaqsPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Status</label>
+            <label className="block text-xs font-semibold text-text-secondary mb-1.5">Status</label>
             <select
               value={modal.data.status}
               onChange={(e) => setF("status", e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              className="w-full border border-border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg focus:outline-none focus:ring-2 focus:ring-primary/30"
             >
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>

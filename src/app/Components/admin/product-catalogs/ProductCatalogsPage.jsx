@@ -38,21 +38,21 @@ export default function ProductCatalogsPage() {
     <div className="-m-6 h-[calc(100vh-4rem)] flex flex-col">
       {/* Page Header */}
       <div className="px-6 pt-6 pb-4 shrink-0">
-        <h1 className="text-lg font-semibold text-gray-800">Product Catalogs</h1>
-        <p className="text-xs text-gray-400 mt-0.5">
+        <h1 className="text-lg font-semibold text-text-primary">Product Catalogs</h1>
+        <p className="text-xs text-text-muted mt-0.5">
           Manage categories, brands, colors, materials and products
         </p>
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex items-center gap-1 border-b border-gray-200 px-6 shrink-0">
+      <div className="flex items-center gap-1 border-b border-border px-6 shrink-0">
         {TABS.map(tab => (
           <button
             key={tab.key}
             onClick={() => handleTabChange(tab.key)}
             className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${activeTab === tab.key
-                ? "border-indigo-600 text-indigo-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                ? "border-primary text-primary"
+                : "border-transparent text-text-muted hover:text-text-primary hover:border-border"
               }`}
           >
             <FontAwesomeIcon icon={tab.icon} className="text-[11px]" />

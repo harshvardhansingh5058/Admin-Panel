@@ -3,7 +3,7 @@ import UserManagementPage from "@/app/Components/admin/user-management/UserManag
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-gray-500">Loading user management...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-sm text-text-muted">Loading user management...</div>}>
       <UserManagementPage />
     </Suspense>
   );

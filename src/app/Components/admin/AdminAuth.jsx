@@ -146,7 +146,7 @@ function Field({ id, type = 'text', placeholder, optional, value, onChange, suff
   return (
     <div>
       {optional && (
-        <p className="text-[10px] text-gray-400 italic mb-0.5">Optional</p>
+        <p className="text-[10px] text-text-muted italic mb-0.5">Optional</p>
       )}
       <div className="relative">
         <input
@@ -158,23 +158,23 @@ function Field({ id, type = 'text', placeholder, optional, value, onChange, suff
           autoComplete="off"
           className={`
             w-full h-10 px-3 pr-9 text-sm rounded-lg border
-            bg-gray-50 text-gray-700 placeholder:text-gray-400
+            bg-input-bg text-text-primary placeholder:text-text-muted
             outline-none transition-all duration-150
-            focus:bg-white focus:ring-2
+            focus:bg-surface focus:ring-2
             ${error
-              ? 'border-red-400 focus:border-red-400 focus:ring-red-100'
-              : 'border-gray-200 focus:border-[#2b3d7e] focus:ring-[#2b3d7e]/10'
+              ? 'border-danger focus:border-danger focus:ring-danger/15'
+              : 'border-border focus:border-primary focus:ring-primary/15'
             }
           `}
         />
         {suffix && (
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors cursor-pointer">
             {suffix}
           </span>
         )}
       </div>
       {error && (
-        <p className="text-[11px] text-red-500 mt-0.5 flex items-center gap-1">
+        <p className="text-[11px] text-danger mt-0.5 flex items-center gap-1">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3 shrink-0">
             <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm8.706-1.442c1.146-.573 2.437.463 2.126 1.706l-.709 2.836.042-.02a.75.75 0 01.67 1.34l-.04.022c-1.147.573-2.438-.463-2.127-1.706l.71-2.836-.042.02a.75.75 0 11-.671-1.34l.041-.022zM12 9a.75.75 0 100-1.5.75.75 0 000 1.5z" clipRule="evenodd" />
           </svg>
@@ -201,8 +201,8 @@ function SocialBar({ prefix }) {
           type="button"
           aria-label={`Continue with ${label}`}
           className="
-            w-9 h-9 rounded-full border border-gray-200 bg-gray-50 flex items-center justify-center
-            hover:bg-white hover:shadow-md hover:border-gray-300 hover:-translate-y-0.5
+            w-9 h-9 rounded-full border border-border bg-surface-muted flex items-center justify-center text-text-primary
+            hover:bg-surface hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5
             active:scale-95 transition-all duration-200
           "
         >
@@ -301,9 +301,9 @@ function RegisterForm() {
           onChange={(e) => setAgreed(e.target.checked)}
           className="mt-0.5 shrink-0 accent-[#2b3d7e] w-3.5 h-3.5"
         />
-        <span className="text-[11px] text-gray-500 leading-snug">
+        <span className="text-[11px] text-text-muted leading-snug">
           By clicking, you agree to the platform's{' '}
-          <a href="#" className="text-[#2b3d7e] underline underline-offset-2 hover:opacity-80">Terms and Conditions</a>.
+          <a href="#" className="text-primary underline underline-offset-2 hover:opacity-80">Terms and Conditions</a>.
         </span>
       </label>
 
@@ -324,9 +324,9 @@ function RegisterForm() {
       </button>
 
       <div className="flex items-center gap-2 my-1">
-        <span className="flex-1 h-px bg-gray-200" />
-        <span className="text-xs text-gray-400">Or</span>
-        <span className="flex-1 h-px bg-gray-200" />
+        <span className="flex-1 h-px bg-border" />
+        <span className="text-xs text-text-muted">Or</span>
+        <span className="flex-1 h-px bg-border" />
       </div>
 
       <SocialBar prefix="reg" />
@@ -399,7 +399,7 @@ function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       {apiError && (
-        <p className="text-[11px] text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{apiError}</p>
+        <p className="text-[11px] text-danger bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2">{apiError}</p>
       )}
       <Field id="login-email" type="email" placeholder="Email Address" value={form.email} onChange={set('email')} error={errors.email} />
       <Field
@@ -416,7 +416,7 @@ function LoginForm() {
         <button
           type="button"
           onClick={() => { if (typeof window !== 'undefined') window.__adminSetMode?.('forgot') }}
-          className="text-xs text-[#2b3d7e] hover:underline"
+          className="text-xs text-primary hover:underline cursor-pointer"
         >Forgot Password?</button>
       </div>
 
@@ -425,11 +425,11 @@ function LoginForm() {
         type="submit"
         disabled={loading}
         className="
-          h-10 rounded-lg bg-[#2b3d7e] text-white text-sm font-semibold
-          hover:bg-[#1e2d5a] active:scale-[0.98] transition-all duration-200
-          shadow-md shadow-[#2b3d7e]/20
+          h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold
+          hover:bg-emerald-700 active:scale-[0.98] transition-all duration-200
+          shadow-md shadow-emerald-500/20
           disabled:opacity-60 disabled:cursor-not-allowed
-          flex items-center justify-center gap-2
+          flex items-center justify-center gap-2 cursor-pointer
         "
       >
         {loading ? (
@@ -438,9 +438,9 @@ function LoginForm() {
       </button>
 
       <div className="flex items-center gap-2 my-1">
-        <span className="flex-1 h-px bg-gray-200" />
-        <span className="text-xs text-gray-400">Or</span>
-        <span className="flex-1 h-px bg-gray-200" />
+        <span className="flex-1 h-px bg-border" />
+        <span className="text-xs text-text-muted">Or</span>
+        <span className="flex-1 h-px bg-border" />
       </div>
 
       <SocialBar prefix="login" />
@@ -477,29 +477,29 @@ function ForgotPasswordForm({ onBackToLogin }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       {apiError && (
-        <p className="text-[11px] text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{apiError}</p>
+        <p className="text-[11px] text-danger bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2">{apiError}</p>
       )}
       {sent ? (
         <div className="flex flex-col items-center gap-3 py-4">
-          <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-            <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+          <div className="w-12 h-12 rounded-full bg-emerald-500/15 flex items-center justify-center">
+            <svg className="w-6 h-6 text-success" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0l-8 4-8-4"/>
             </svg>
           </div>
-          <p className="text-sm font-semibold text-gray-700">Email sent!</p>
-          <p className="text-xs text-gray-500 text-center">Check your email for the reset link</p>
+          <p className="text-sm font-semibold text-text-primary">Email sent!</p>
+          <p className="text-xs text-text-muted text-center">Check your email for the reset link</p>
           <button
             id="forgot-back-to-login"
             type="button"
             onClick={onBackToLogin}
-            className="mt-1 w-full h-10 rounded-lg bg-[#2b3d7e] text-white text-sm font-semibold hover:bg-[#1e2d5a] active:scale-[0.98] transition-all"
+            className="mt-1 w-full h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-emerald-700 active:scale-[0.98] transition-all cursor-pointer"
           >
             Back to Login
           </button>
         </div>
       ) : (
         <>
-          <p className="text-xs text-gray-500">Enter your registered email. We'll send you a password reset link.</p>
+          <p className="text-xs text-text-muted">Enter your registered email. We'll send you a password reset link.</p>
           <Field
             id="forgot-email"
             type="email"
@@ -512,7 +512,7 @@ function ForgotPasswordForm({ onBackToLogin }) {
             id="forgot-submit"
             type="submit"
             disabled={loading}
-            className="h-10 rounded-lg bg-[#2b3d7e] text-white text-sm font-semibold hover:bg-[#1e2d5a] active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-emerald-700 active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
               <><svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Sending…</>
@@ -552,25 +552,25 @@ export default function AdminAuth() {
     : 'Sign in to continue to the admin panel'
 
   return (
-    <div className="min-h-screen w-screen overflow-x-hidden bg-[#eef0f5] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl overflow-hidden flex w-full max-w-[760px]"
+    <div className="min-h-screen w-screen overflow-x-hidden bg-background flex items-center justify-center p-4">
+      <div className="bg-surface border border-border rounded-2xl shadow-xl overflow-hidden flex w-full max-w-[760px]"
            style={{ minHeight: '530px' }}>
 
         {/* ── Left panel ──────────────────────────────────────── */}
         <div className="hidden md:flex flex-col items-center justify-between w-[42%] shrink-0
-                        bg-[#f7f8fc] border-r border-gray-100 py-8 px-5">
+                        bg-surface-muted border-r border-border py-8 px-5">
           <div className="flex-1 flex items-center justify-center w-full">
             <AuthIllustration />
           </div>
           <div className="text-center">
-            <p className="text-sm font-semibold text-gray-700">{leftTitle}</p>
-            <p className="text-xs text-gray-400 mt-1 mb-4">{leftSub}</p>
+            <p className="text-sm font-semibold text-text-primary">{leftTitle}</p>
+            <p className="text-xs text-text-muted mt-1 mb-4">{leftSub}</p>
             {leftBtnLabel && (
               <button
                 id="auth-mode-toggle"
                 onClick={leftBtnAction}
-                className="px-8 py-2 rounded-lg border border-[#2b3d7e] text-[#2b3d7e] text-sm font-medium
-                  hover:bg-[#2b3d7e] hover:text-white transition-all duration-200 active:scale-95"
+                className="px-8 py-2 rounded-lg border border-primary text-primary text-sm font-medium
+                  hover:bg-primary hover:text-primary-foreground transition-all duration-200 active:scale-95 cursor-pointer"
               >
                 {leftBtnLabel}
               </button>
@@ -589,7 +589,7 @@ export default function AdminAuth() {
               <button
                 type="button"
                 onClick={() => setMode('login')}
-                className="flex items-center gap-1 text-xs text-gray-400 hover:text-[#2b3d7e] mb-4 transition-colors"
+                className="flex items-center gap-1 text-xs text-text-muted hover:text-primary mb-4 transition-colors cursor-pointer"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -598,8 +598,8 @@ export default function AdminAuth() {
               </button>
             )}
 
-            <h1 className="text-2xl font-bold text-gray-800 mb-1">{formTitle}</h1>
-            <p className="text-sm text-gray-500 mb-5">{formSub}</p>
+            <h1 className="text-2xl font-bold text-text-primary mb-1">{formTitle}</h1>
+            <p className="text-sm text-text-muted mb-5">{formSub}</p>
 
             {mode === 'login'  && <LoginForm />}
             {mode === 'forgot' && (

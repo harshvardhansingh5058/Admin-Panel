@@ -31,11 +31,11 @@ const STATUS_OPTIONS = ["Active", "Inactive"];
 // ── Status Badge ───
 function StatusBadge({ status }) {
   const cls = status === "Active"
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-    : "bg-gray-100 text-gray-500 border-gray-200";
+    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+    : "bg-surface-muted text-text-muted border-border";
   return (
     <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${cls}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-emerald-500" : "bg-gray-400"}`} />
+      <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-emerald-500" : "bg-text-muted"}`} />
       {status}
     </span>
   );
@@ -45,8 +45,8 @@ function StatusBadge({ status }) {
 function TableThumb({ src, alt }) {
   if (!src) {
     return (
-      <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
-        <FontAwesomeIcon icon={faImage} className="text-gray-300 text-xs" />
+      <div className="w-10 h-10 rounded-lg bg-surface-muted flex items-center justify-center border border-border shrink-0">
+        <FontAwesomeIcon icon={faImage} className="text-text-muted text-xs" />
       </div>
     );
   }
@@ -54,7 +54,7 @@ function TableThumb({ src, alt }) {
     <img
       src={src}
       alt={alt || "thumbnail"}
-      className="w-10 h-10 rounded-lg object-cover border border-gray-200 bg-gray-50 shrink-0"
+      className="w-10 h-10 rounded-lg object-cover border border-border bg-surface-muted shrink-0"
     />
   );
 }
@@ -138,17 +138,17 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl md:max-w-3xl">
-        <DialogHeader className="border-b border-gray-100 pb-3">
-          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base font-semibold text-text-primary flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
             {title}
           </DialogTitle>
         </DialogHeader>
 
         {viewLoading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-600 text-3xl" />
-            <p className="text-xs text-gray-400 font-medium">Loading category details...</p>
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-3xl" />
+            <p className="text-xs text-text-muted font-medium">Loading category details...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 py-2">
@@ -170,11 +170,11 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
             <div className="md:col-span-7 flex flex-col justify-between space-y-3.5">
               {/* Category Name */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
                   Category Name {!isView && <span className="text-red-500">*</span>}
                 </label>
                 {isView ? (
-                  <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">
+                  <div className="text-sm font-semibold text-text-primary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">
                     {form.name || "—"}
                   </div>
                 ) : (
@@ -190,9 +190,9 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
 
               {/* Description */}
               <div className="flex-1">
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Description</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Description</label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 bg-gray-50/80 rounded-xl p-3 border border-gray-100 min-h-[70px] whitespace-pre-wrap leading-relaxed">
+                  <div className="text-xs text-text-secondary bg-surface-muted rounded-xl p-3 border border-border min-h-[70px] whitespace-pre-wrap leading-relaxed">
                     {form.description || "No description provided."}
                   </div>
                 ) : (
@@ -201,26 +201,26 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
                     onChange={(e) => set("description", e.target.value)}
                     placeholder="Brief category description…"
                     rows={3}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
+                    className="w-full rounded-xl border border-input bg-input-bg text-text-primary px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
                   />
                 )}
               </div>
 
               {/* Meta info row: Slug, Order, Status */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-gray-100 items-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border items-center">
                 {isView && (
                   <div className="col-span-2 sm:col-span-1">
-                    <label className="text-[11px] font-medium text-gray-500 mb-1 block">Slug</label>
-                    <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 truncate" title={form.slug}>
+                    <label className="text-[11px] font-medium text-text-muted mb-1 block">Slug</label>
+                    <div className="text-xs text-text-secondary font-mono bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border truncate" title={form.slug}>
                       {form.slug || "—"}
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Display Order</label>
+                  <label className="text-[11px] font-medium text-text-muted mb-1 block">Display Order</label>
                   {isView ? (
-                    <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 font-mono">
+                    <div className="text-xs font-semibold text-text-secondary bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border font-mono">
                       {form.order ?? 0}
                     </div>
                   ) : (
@@ -236,7 +236,7 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Status</label>
+                  <label className="text-[11px] font-medium text-text-muted mb-1 block">Status</label>
                   {isView ? (
                     <div className="pt-0.5">
                       <StatusBadge status={form.status} />
@@ -255,12 +255,12 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
           </div>
         )}
 
-        <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
+        <DialogFooter className="mt-4 pt-3 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
             {isView ? "Close" : "Cancel"}
           </Button>
           {!isView && !viewLoading && (
-            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+            <Button size="sm" onClick={handleSave} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground shadow-xs">
               {mode === "create" ? "Create Category" : "Save Changes"}
             </Button>
           )}
@@ -355,17 +355,17 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl md:max-w-3xl">
-        <DialogHeader className="border-b border-gray-100 pb-3">
-          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base font-semibold text-text-primary flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
             {title}
           </DialogTitle>
         </DialogHeader>
 
         {viewLoading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-600 text-3xl" />
-            <p className="text-xs text-gray-400 font-medium">Loading sub category details...</p>
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-3xl" />
+            <p className="text-xs text-text-muted font-medium">Loading sub category details...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 py-2">
@@ -387,11 +387,11 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
             <div className="md:col-span-7 flex flex-col justify-between space-y-3.5">
               {/* Parent Category */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
                   Parent Category {!isView && <span className="text-red-500">*</span>}
                 </label>
                 {isView ? (
-                  <div className="h-9 px-3.5 rounded-xl bg-gray-50/80 border border-gray-100 text-xs flex items-center text-gray-700 font-medium">
+                  <div className="h-9 px-3.5 rounded-xl bg-surface-muted border border-border text-xs flex items-center text-text-secondary font-medium">
                     📁 {selectedParent ? selectedParent.name : "—"}
                   </div>
                 ) : (
@@ -413,11 +413,11 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
 
               {/* Sub Category Name */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
                   Sub Category Name {!isView && <span className="text-red-500">*</span>}
                 </label>
                 {isView ? (
-                  <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">
+                  <div className="text-sm font-semibold text-text-primary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">
                     {form.name || "—"}
                   </div>
                 ) : (
@@ -433,9 +433,9 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
 
               {/* Description */}
               <div className="flex-1">
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Description</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Description</label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 bg-gray-50/80 rounded-xl p-3 border border-gray-100 min-h-[70px] whitespace-pre-wrap leading-relaxed">
+                  <div className="text-xs text-text-secondary bg-surface-muted rounded-xl p-3 border border-border min-h-[70px] whitespace-pre-wrap leading-relaxed">
                     {form.description || "No description provided."}
                   </div>
                 ) : (
@@ -444,26 +444,26 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
                     onChange={(e) => set("description", e.target.value)}
                     placeholder="Brief sub category description…"
                     rows={3}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
+                    className="w-full rounded-xl border border-input bg-input-bg text-text-primary px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
                   />
                 )}
               </div>
 
               {/* Meta info row: Slug, Order, Status */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-gray-100 items-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border items-center">
                 {isView && (
                   <div className="col-span-2 sm:col-span-1">
-                    <label className="text-[11px] font-medium text-gray-500 mb-1 block">Slug</label>
-                    <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 truncate" title={form.slug}>
+                    <label className="text-[11px] font-medium text-text-muted mb-1 block">Slug</label>
+                    <div className="text-xs text-text-secondary font-mono bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border truncate" title={form.slug}>
                       {form.slug || "—"}
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Display Order</label>
+                  <label className="text-[11px] font-medium text-text-muted mb-1 block">Display Order</label>
                   {isView ? (
-                    <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 font-mono">
+                    <div className="text-xs font-semibold text-text-secondary bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border font-mono">
                       {form.order ?? 0}
                     </div>
                   ) : (
@@ -479,7 +479,7 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Status</label>
+                  <label className="text-[11px] font-medium text-text-muted mb-1 block">Status</label>
                   {isView ? (
                     <div className="pt-0.5">
                       <StatusBadge status={form.status} />
@@ -498,12 +498,12 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
           </div>
         )}
 
-        <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
+        <DialogFooter className="mt-4 pt-3 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
             {isView ? "Close" : "Cancel"}
           </Button>
           {!isView && !viewLoading && (
-            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+            <Button size="sm" onClick={handleSave} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground shadow-xs">
               {mode === "create" ? "Create Sub Category" : "Save Changes"}
             </Button>
           )}
@@ -632,17 +632,17 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl md:max-w-3xl">
-        <DialogHeader className="border-b border-gray-100 pb-3">
-          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base font-semibold text-text-primary flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
             {title}
           </DialogTitle>
         </DialogHeader>
 
         {viewLoading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-600 text-3xl" />
-            <p className="text-xs text-gray-400 font-medium">Loading sub-sub category details...</p>
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-3xl" />
+            <p className="text-xs text-text-muted font-medium">Loading sub-sub category details...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 py-2">
@@ -664,12 +664,12 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
             <div className="md:col-span-7 flex flex-col justify-between space-y-3.5">
               {/* Breadcrumb preview in View Mode */}
               {isView && selectedGrandparent && selectedParent && (
-                <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 flex items-center gap-1.5 text-xs text-indigo-800 flex-wrap">
+                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-1.5 text-xs text-text-primary flex-wrap">
                   <span className="font-semibold">{selectedGrandparent.name}</span>
-                  <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-indigo-400" />
+                  <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-primary" />
                   <span className="font-medium">{selectedParent.name}</span>
-                  <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-indigo-400" />
-                  <span className="font-bold text-indigo-950">{form.name}</span>
+                  <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-primary" />
+                  <span className="font-bold text-primary">{form.name}</span>
                 </div>
               )}
 
@@ -677,11 +677,11 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Grandparent: Main Category */}
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                  <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
                     1. Main Category {!isView && <span className="text-red-500">*</span>}
                   </label>
                   {isView ? (
-                    <div className="h-9 px-3 rounded-xl bg-gray-50/80 border border-gray-100 text-xs flex items-center text-gray-700 font-medium truncate">
+                    <div className="h-9 px-3 rounded-xl bg-surface-muted border border-border text-xs flex items-center text-text-secondary font-medium truncate">
                       📁 {selectedGrandparent ? selectedGrandparent.name : "—"}
                     </div>
                   ) : (
@@ -703,11 +703,11 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
 
                 {/* Parent: Sub Category (Cascading) */}
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                  <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
                     2. Sub Category {!isView && <span className="text-red-500">*</span>}
                   </label>
                   {isView ? (
-                    <div className="h-9 px-3 rounded-xl bg-gray-50/80 border border-gray-100 text-xs flex items-center text-gray-700 font-medium truncate">
+                    <div className="h-9 px-3 rounded-xl bg-surface-muted border border-border text-xs flex items-center text-text-secondary font-medium truncate">
                       📂 {selectedParent ? selectedParent.name : "—"}
                     </div>
                   ) : (
@@ -716,12 +716,12 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
                       onValueChange={(v) => set("parentId", v)}
                       disabled={!form.grandParentId}
                     >
-                      <SelectTrigger className={`h-9 text-xs ${!form.grandParentId ? "opacity-60 cursor-not-allowed bg-gray-50" : ""}`}>
+                      <SelectTrigger className={`h-9 text-xs ${!form.grandParentId ? "opacity-60 cursor-not-allowed bg-surface-muted" : ""}`}>
                         <SelectValue placeholder={form.grandParentId ? "Select Sub Category..." : "First select Category"} />
                       </SelectTrigger>
                       <SelectContent>
                         {filteredSubCategories.length === 0 ? (
-                          <div className="p-2 text-center text-xs text-gray-400">No sub categories in this category</div>
+                          <div className="p-2 text-center text-xs text-text-muted">No sub categories in this category</div>
                         ) : (
                           filteredSubCategories.map(sc => (
                             <SelectItem key={sc.id} value={sc.id} className="text-xs">
@@ -738,11 +738,11 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
 
               {/* Sub Sub Category Name */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
                   3. Sub Sub Category Name {!isView && <span className="text-red-500">*</span>}
                 </label>
                 {isView ? (
-                  <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">
+                  <div className="text-sm font-semibold text-text-primary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">
                     {form.name || "—"}
                   </div>
                 ) : (
@@ -758,9 +758,9 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
 
               {/* Description */}
               <div className="flex-1">
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Description</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Description</label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 bg-gray-50/80 rounded-xl p-3 border border-gray-100 min-h-[70px] whitespace-pre-wrap leading-relaxed">
+                  <div className="text-xs text-text-secondary bg-surface-muted rounded-xl p-3 border border-border min-h-[70px] whitespace-pre-wrap leading-relaxed">
                     {form.description || "No description provided."}
                   </div>
                 ) : (
@@ -769,26 +769,26 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
                     onChange={(e) => set("description", e.target.value)}
                     placeholder="Brief sub sub category description…"
                     rows={3}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
+                    className="w-full rounded-xl border border-input bg-input-bg text-text-primary px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
                   />
                 )}
               </div>
 
               {/* Meta info row: Slug, Order, Status */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-gray-100 items-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border items-center">
                 {isView && (
                   <div className="col-span-2 sm:col-span-1">
-                    <label className="text-[11px] font-medium text-gray-500 mb-1 block">Slug</label>
-                    <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 truncate" title={form.slug}>
+                    <label className="text-[11px] font-medium text-text-muted mb-1 block">Slug</label>
+                    <div className="text-xs text-text-secondary font-mono bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border truncate" title={form.slug}>
                       {form.slug || "—"}
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Display Order</label>
+                  <label className="text-[11px] font-medium text-text-muted mb-1 block">Display Order</label>
                   {isView ? (
-                    <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 font-mono">
+                    <div className="text-xs font-semibold text-text-secondary bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border font-mono">
                       {form.order ?? 0}
                     </div>
                   ) : (
@@ -804,7 +804,7 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Status</label>
+                  <label className="text-[11px] font-medium text-text-muted mb-1 block">Status</label>
                   {isView ? (
                     <div className="pt-0.5">
                       <StatusBadge status={form.status} />
@@ -823,12 +823,12 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
           </div>
         )}
 
-        <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
+        <DialogFooter className="mt-4 pt-3 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
             {isView ? "Close" : "Cancel"}
           </Button>
           {!isView && !viewLoading && (
-            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+            <Button size="sm" onClick={handleSave} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground shadow-xs">
               {mode === "create" ? "Create Sub Sub Category" : "Save Changes"}
             </Button>
           )}
@@ -1323,8 +1323,8 @@ export default function CategoriesSection() {
   return (
     <div className="h-full flex flex-col gap-4">
       {/* ── Sub-Tab Hierarchy Switcher ─── */}
-      <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-2 flex-wrap">
-        <div className="flex items-center gap-1 bg-gray-100/80 p-1 rounded-xl border border-gray-200/60">
+      <div className="flex items-center justify-between gap-4 border-b border-border pb-2 flex-wrap">
+        <div className="flex items-center gap-1 bg-surface-muted p-1 rounded-xl border border-border">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -1332,14 +1332,14 @@ export default function CategoriesSection() {
                 key={tab.key}
                 onClick={() => handleTabSwitch(tab.key)}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${isActive
-                    ? "bg-white text-indigo-600 shadow-sm"
-                    : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/50"
+                    ? "bg-surface text-primary shadow-sm"
+                    : "text-text-muted hover:text-text-primary hover:bg-surface/60"
                   }`}
               >
-                <FontAwesomeIcon icon={tab.icon} className={`text-xs ${isActive ? "text-indigo-600" : "text-gray-400"}`} />
+                <FontAwesomeIcon icon={tab.icon} className={`text-xs ${isActive ? "text-primary" : "text-text-muted"}`} />
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isActive ? "bg-indigo-50 text-indigo-600 font-bold" : "bg-gray-200 text-gray-600"
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isActive ? "bg-emerald-500/15 text-primary font-bold" : "bg-border/70 text-text-secondary"
                     }`}
                 >
                   {tab.count}
@@ -1350,8 +1350,8 @@ export default function CategoriesSection() {
         </div>
 
         {/* Quick Context Hint */}
-        <div className="text-[11px] text-gray-400 hidden sm:flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+        <div className="text-[11px] text-text-muted hidden sm:flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
           {activeTab === "categories" && "Main categories (Level 1 - API connected)"}
           {activeTab === "subCategories" && "Sub categories linked to Parent (Level 2)"}
           {activeTab === "subSubCategories" && "Nested sub-sub categories (Level 3 - Grandparent + Parent)"}
@@ -1360,7 +1360,7 @@ export default function CategoriesSection() {
 
       {/* Error banner */}
       {apiError && activeTab === "categories" && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-600">
+        <div className="rounded-lg bg-red-500/10 border border-red-500/25 px-4 py-2.5 text-xs text-danger">
           Could not load categories from API — check your backend. ({apiError})
         </div>
       )}
@@ -1370,7 +1370,7 @@ export default function CategoriesSection() {
         <div className="flex items-center gap-2.5 flex-1 min-w-[280px] max-w-xl">
           {/* Search Input */}
           <div className="relative flex-1 max-w-xs">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
             <Input
               placeholder={`Search in ${activeTab === "categories" ? "categories" : activeTab === "subCategories" ? "sub-categories" : "sub-sub-categories"}…`}
               value={search}
@@ -1380,7 +1380,7 @@ export default function CategoriesSection() {
                 setSubPage(1);
                 setSubSubPage(1);
               }}
-              className="pl-8 h-8 text-xs bg-white"
+              className="pl-8 h-8 text-xs bg-input-bg"
             />
           </div>
 
@@ -1388,15 +1388,15 @@ export default function CategoriesSection() {
           {activeTab === "subCategories" && (
             <div className="w-52 shrink-0">
               <Select value={parentCategoryFilter} onValueChange={(v) => { setParentCategoryFilter(v); setSubPage(1); }}>
-                <SelectTrigger className="h-8 text-xs bg-white border-gray-200 shadow-xs focus:ring-1 focus:ring-indigo-500">
-                  <span className="truncate text-xs font-medium text-gray-700">
+                <SelectTrigger className="h-8 text-xs bg-input-bg border-border shadow-xs focus:ring-1 focus:ring-primary">
+                  <span className="truncate text-xs font-medium text-text-primary">
                     {parentCategoryFilter === "ALL"
                       ? "📁 All Parent Categories"
                       : `📁 ${categoryMap[parentCategoryFilter] || parentCategoryFilter}`}
                   </span>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL" className="text-xs font-semibold text-gray-700">
+                  <SelectItem value="ALL" className="text-xs font-semibold text-text-primary">
                     📁 All Parent Categories
                   </SelectItem>
                   {activeAllCats.map((cat) => (
@@ -1415,15 +1415,15 @@ export default function CategoriesSection() {
               {/* 1. Main/Parent Category Filter */}
               <div className="w-48 shrink-0">
                 <Select value={parentCategoryFilter} onValueChange={handleParentCategoryFilterChange}>
-                  <SelectTrigger className="h-8 text-xs bg-white border-gray-200 shadow-xs focus:ring-1 focus:ring-indigo-500">
-                    <span className="truncate text-xs font-medium text-gray-700">
+                  <SelectTrigger className="h-8 text-xs bg-input-bg border-border shadow-xs focus:ring-1 focus:ring-primary">
+                    <span className="truncate text-xs font-medium text-text-primary">
                       {parentCategoryFilter === "ALL"
                         ? "📁 All Parent Categories"
                         : `📁 ${categoryMap[parentCategoryFilter] || parentCategoryFilter}`}
                     </span>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL" className="text-xs font-semibold text-gray-700">
+                    <SelectItem value="ALL" className="text-xs font-semibold text-text-primary">
                       📁 All Parent Categories
                     </SelectItem>
                     {activeAllCats.map((cat) => (
@@ -1438,15 +1438,15 @@ export default function CategoriesSection() {
               {/* 2. Sub Category Filter (Cascading) */}
               <div className="w-48 shrink-0">
                 <Select value={subCategoryFilter} onValueChange={(v) => { setSubCategoryFilter(v); setSubSubPage(1); }}>
-                  <SelectTrigger className="h-8 text-xs bg-white border-gray-200 shadow-xs focus:ring-1 focus:ring-indigo-500">
-                    <span className="truncate text-xs font-medium text-gray-700">
+                  <SelectTrigger className="h-8 text-xs bg-input-bg border-border shadow-xs focus:ring-1 focus:ring-primary">
+                    <span className="truncate text-xs font-medium text-text-primary">
                       {subCategoryFilter === "ALL"
                         ? "📂 All Sub Categories"
                         : `📂 ${subCategoryMap[subCategoryFilter] || subCategoryFilter}`}
                     </span>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL" className="text-xs font-semibold text-gray-700">
+                    <SelectItem value="ALL" className="text-xs font-semibold text-text-primary">
                       📂 All Sub Categories
                     </SelectItem>
                     {toolbarAvailableSubCategories.map((sc) => (
@@ -1468,28 +1468,28 @@ export default function CategoriesSection() {
                 setParentCategoryFilter("ALL");
                 setSubCategoryFilter("ALL");
               }}
-              className="h-8 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-medium transition-colors inline-flex items-center gap-1.5 shrink-0 border border-indigo-100 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-primary text-[11px] font-medium transition-colors inline-flex items-center gap-1.5 shrink-0 border border-emerald-500/25 cursor-pointer"
               title="Clear Category Filters"
             >
               <span>Filtered</span>
-              <span className="text-indigo-400 font-bold hover:text-indigo-800 text-xs">✕</span>
+              <span className="text-primary font-bold hover:opacity-80 text-xs">✕</span>
             </button>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400 select-none">{selectedIds.size} selected</span>
+          <span className="text-xs text-text-muted select-none">{selectedIds.size} selected</span>
           <button
             disabled={selectedIds.size === 0}
             onClick={handleBulkChangeStatus}
-            className="h-8 px-3 rounded-md border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:border-indigo-300 hover:text-indigo-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-8 px-3 rounded-md border border-border bg-surface text-xs font-medium text-text-secondary hover:border-primary hover:text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Change Status
           </button>
           <button
             disabled={selectedIds.size === 0}
             onClick={() => setPendingDelete({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected item(s)` })}
-            className="h-8 px-3 rounded-md border border-red-200 bg-red-50 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-8 px-3 rounded-md border border-red-500/25 bg-red-500/10 text-xs font-medium text-danger hover:bg-red-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Delete
           </button>
@@ -1499,7 +1499,7 @@ export default function CategoriesSection() {
               type: activeTab === "categories" ? "main" : activeTab === "subCategories" ? "sub" : "subSub",
               mode: "create",
             })}
-            className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-xs"
+            className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground gap-1.5 shadow-xs"
           >
             <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
             {activeTab === "categories" && "Add Category"}
@@ -1510,69 +1510,69 @@ export default function CategoriesSection() {
       </div>
 
       {/* ── Table View ─── */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-auto flex-1 min-h-0">
+      <div className="bg-surface rounded-xl border border-border shadow-sm overflow-auto flex-1 min-h-0">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-100 bg-gray-50/60">
+            <tr className="border-b border-border bg-table-header">
               <th className="w-10 px-4 py-3">
                 <input
                   type="checkbox"
                   checked={currentFilteredList.length > 0 && currentFilteredList.every(i => selectedIds.has(i.id))}
                   onChange={handleSelectAll}
-                  className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                  className="w-3.5 h-3.5 rounded border-border accent-primary cursor-pointer"
                 />
               </th>
-              <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">S.No</th>
-              <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">ID</th>
-              <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">Preview</th>
-              <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+              <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">S.No</th>
+              <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">ID</th>
+              <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">Preview</th>
+              <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">
                 {activeTab === "categories" ? "Category Name" : activeTab === "subCategories" ? "Sub Category Name" : "Sub Sub Category"}
               </th>
 
               {/* Hierarchy Columns */}
               {activeTab === "subCategories" && (
-                <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+                <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">
                   Parent Category
                 </th>
               )}
 
               {activeTab === "subSubCategories" && (
                 <>
-                  <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+                  <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">
                     Parent Category
                   </th>
-                  <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+                  <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">
                     Main Category
                   </th>
                 </>
               )}
 
-              <th className="text-center text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">Order</th>
-              <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">Status</th>
-              <th className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">Actions</th>
+              <th className="text-center text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">Order</th>
+              <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">Status</th>
+              <th className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">Actions</th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-50">
+          <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={10} className="text-center py-12 text-xs text-gray-400 animate-pulse">
+                <td colSpan={10} className="text-center py-12 text-xs text-text-muted animate-pulse">
                   Loading {activeTab === "categories" ? "categories" : activeTab === "subCategories" ? "sub categories" : "sub-sub categories"}…
                 </td>
               </tr>
             ) : currentFilteredList.length === 0 ? (
               <tr>
-                <td colSpan={10} className="text-center py-12 text-sm text-gray-400">
+                <td colSpan={10} className="text-center py-12 text-sm text-text-muted">
                   {(parentCategoryFilter !== "ALL" || subCategoryFilter !== "ALL") ? (
                     <div className="flex flex-col items-center gap-2">
-                      <p className="text-xs text-gray-500 font-medium">No records found for the selected category filter.</p>
+                      <p className="text-xs text-text-secondary font-medium">No records found for the selected category filter.</p>
                       <button
                         type="button"
                         onClick={() => {
                           setParentCategoryFilter("ALL");
                           setSubCategoryFilter("ALL");
                         }}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-2 cursor-pointer"
+                        className="text-xs text-primary hover:underline font-semibold underline underline-offset-2 cursor-pointer"
                       >
                         Show all items
                       </button>
@@ -1587,28 +1587,28 @@ export default function CategoriesSection() {
                 const subCatName = subCategoryMap[item.parentId] || "—";
 
                 return (
-                  <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
+                  <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
                     <td className="w-10 px-4 py-3">
                       <input
                         type="checkbox"
                         checked={selectedIds.has(item.id)}
                         onChange={() => handleSelectRow(item.id)}
-                        className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                        className="w-3.5 h-3.5 rounded border-border accent-primary cursor-pointer"
                       />
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-400 text-center">{index + 1}</td>
-                    <td className="px-4 py-3 text-xs font-mono text-gray-400">{item.id}</td>
+                    <td className="px-4 py-3 text-xs text-text-muted text-center">{index + 1}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-text-muted">{item.id}</td>
                     <td className="px-4 py-3">
                       <TableThumb src={item.imageUrl || item.imagePreview} alt={item.name} />
                     </td>
-                    <td className="px-4 py-3 text-xs font-semibold text-gray-800">
+                    <td className="px-4 py-3 text-xs font-semibold text-text-primary">
                       {item.name}
                     </td>
 
                     {/* Sub Category: Parent Column */}
                     {activeTab === "subCategories" && (
                       <td className="px-4 py-3 text-xs">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-50/70 border border-indigo-100 text-indigo-700 font-medium">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-primary font-medium">
                           📁 {item.parentCategoryName || categoryMap[item.parentId] || "—"}
                         </span>
                       </td>
@@ -1623,14 +1623,14 @@ export default function CategoriesSection() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs">
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-100 text-indigo-700 font-medium">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-primary font-medium">
                             📁 {item.grandParentName || categoryMap[item.grandParentId] || "—"}
                           </span>
                         </td>
                       </>
                     )}
 
-                    <td className="px-4 py-3 text-xs text-gray-600 text-center font-mono">{item.order}</td>
+                    <td className="px-4 py-3 text-xs text-text-secondary text-center font-mono">{item.order}</td>
                     <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
@@ -1641,7 +1641,7 @@ export default function CategoriesSection() {
                             item,
                           })}
                           title="View"
-                          className="w-7 h-7 rounded-md bg-blue-50 text-blue-500 flex items-center justify-center hover:bg-blue-100 transition-colors"
+                          className="w-7 h-7 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center hover:bg-blue-500/20 transition-colors"
                         >
                           <FontAwesomeIcon icon={faEye} className="text-xs" />
                         </button>
@@ -1652,7 +1652,7 @@ export default function CategoriesSection() {
                             item,
                           })}
                           title="Edit"
-                          className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors"
+                          className="w-7 h-7 rounded-md bg-emerald-500/10 text-primary flex items-center justify-center hover:bg-emerald-500/20 transition-colors"
                         >
                           <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                         </button>
@@ -1660,8 +1660,8 @@ export default function CategoriesSection() {
                           onClick={() => handleRowChangeStatus(item)}
                           title={item.status === "Active" ? "Set Inactive" : "Set Active"}
                           className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${item.status === "Active"
-                              ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                              : "bg-gray-100 text-gray-400 hover:bg-gray-200"
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+                              : "bg-surface-muted text-text-muted hover:bg-border"
                             }`}
                         >
                           <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
@@ -1669,7 +1669,7 @@ export default function CategoriesSection() {
                         <button
                           onClick={() => setPendingDelete({ ids: [item.id], label: item.name })}
                           title="Delete"
-                          className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors"
+                          className="w-7 h-7 rounded-md bg-red-500/10 text-danger flex items-center justify-center hover:bg-red-500/20 transition-colors"
                         >
                           <FontAwesomeIcon icon={faTrash} className="text-xs" />
                         </button>

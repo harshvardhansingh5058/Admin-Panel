@@ -108,7 +108,7 @@ export default function AdminPage() {
     <div className="space-y-5">
       {/* Error banner */}
       {apiError && (
-        <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-600 flex items-center justify-between gap-3">
+        <div className="rounded-xl bg-red-500/10 border border-red-500/25 px-4 py-3 text-xs text-danger flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <FontAwesomeIcon icon={faTriangleExclamation} className="shrink-0" />
             <span>Failed to load some dashboard data ({apiError})</span>
@@ -116,7 +116,7 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={fetchDashboard}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-600 font-medium hover:bg-red-100 transition-colors cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-red-500/25 text-danger font-medium hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
           >
             <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px]" />
             <span>Retry</span>

@@ -52,17 +52,17 @@ function ConfigurationContent() {
   return (
     <div className="space-y-6">
       {/* Top Tab Bar for direct toggle */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-2 flex items-center gap-1.5 w-fit">
+      <div className="bg-surface rounded-xl border border-border shadow-sm p-2 flex items-center gap-1.5 w-fit">
         {VISIBLE_TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
             <button
               key={tab.key}
               onClick={() => handleTabChange(tab.key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 isActive
-                  ? "bg-emerald-600 text-white shadow-sm shadow-emerald-200"
-                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-text-secondary hover:text-text-primary hover:bg-surface-muted"
               }`}
             >
               <FontAwesomeIcon icon={tab.icon} className="text-[11px]" />
@@ -82,7 +82,7 @@ function ConfigurationContent() {
 
 export default function ConfigurationPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-gray-400">Loading Configuration...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs text-text-muted">Loading Configuration...</div>}>
       <ConfigurationContent />
     </Suspense>
   );

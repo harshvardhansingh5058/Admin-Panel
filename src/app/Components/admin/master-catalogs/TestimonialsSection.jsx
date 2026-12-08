@@ -25,11 +25,11 @@ const emptyForm = { name: "", designation: "", image: null, imagePreview: "", ra
 // ── Status badge ───
 function StatusBadge({ status }) {
   const cls = status === "Active"
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-    : "bg-gray-100 text-gray-500 border-gray-200";
+    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
+    : "bg-surface-muted text-text-muted border-border";
   return (
     <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${cls}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-emerald-500" : "bg-gray-400"}`} />
+      <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-emerald-500" : "bg-text-muted"}`} />
       {status}
     </span>
   );
@@ -44,7 +44,7 @@ function StarRating({ rating }) {
         <FontAwesomeIcon
           key={i}
           icon={faStar}
-          className={`text-[11px] ${i <= n ? "text-amber-400" : "text-gray-200"}`}
+          className={`text-[11px] ${i <= n ? "text-amber-400" : "text-border"}`}
         />
       ))}
     </div>
@@ -54,10 +54,10 @@ function StarRating({ rating }) {
 // ── Image thumbnail ───
 function ImageThumb({ src, name }) {
   if (src) {
-    return <img src={src} alt={name} className="w-8 h-8 rounded-full object-cover border border-gray-200" />;
+    return <img src={src} alt={name} className="w-8 h-8 rounded-full object-cover border border-border" />;
   }
   return (
-    <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-xs font-semibold text-indigo-600 border border-indigo-200">
+    <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-xs font-semibold text-primary border border-emerald-500/25">
       {name?.charAt(0)?.toUpperCase() || "?"}
     </div>
   );
@@ -145,16 +145,16 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl">
-        <DialogHeader className="border-b border-gray-100 pb-3">
-          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base font-semibold text-text-primary flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
             {title}
           </DialogTitle>
         </DialogHeader>
 
         {viewLoading ? (
           <div className="flex items-center justify-center py-10">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-500 text-xl" />
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-xl" />
           </div>
         ) : (
           <div className="flex gap-5 py-2">
@@ -162,16 +162,16 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
             <div className="w-48 shrink-0 flex flex-col gap-3">
               {/* Circular photo uploader */}
               <div className="flex flex-col items-center gap-2">
-                <label className="text-xs font-semibold text-gray-700 self-start">Customer Photo</label>
+                <label className="text-xs font-semibold text-text-secondary self-start">Customer Photo</label>
                 <div
-                  className={`relative group w-28 h-28 rounded-full overflow-hidden border-2 flex items-center justify-center self-center ${isView ? "border-gray-200 bg-gray-50" : form.imagePreview ? "border-gray-200 bg-white" : "border-dashed border-indigo-200 bg-indigo-50/20 cursor-pointer hover:border-indigo-400"}`}
+                  className={`relative group w-28 h-28 rounded-full overflow-hidden border-2 flex items-center justify-center self-center ${isView ? "border-border bg-surface-muted" : form.imagePreview ? "border-border bg-surface-muted" : "border-dashed border-emerald-500/35 bg-emerald-500/5 cursor-pointer hover:border-primary"}`}
                   onClick={() => !isView && !form.imagePreview && fileRef.current?.click()}
                 >
                   {form.imagePreview ? (
                     <>
                       <img src={form.imagePreview} alt="Customer" className="w-full h-full object-cover" />
                       {!isView && (
-                        <div className="absolute inset-0 bg-gray-900/50 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center gap-1 flex-col">
+                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center gap-1 flex-col">
                           <button type="button" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }} className="text-white text-[10px] font-medium bg-white/20 px-2 py-1 rounded-md hover:bg-white/30">Change</button>
                           <button onClick={(e) => { e.stopPropagation(); setForm(prev => ({ ...prev, image: null, imagePreview: "" })); }} className="text-white text-[10px] font-medium bg-red-500/70 px-2 py-1 rounded-md hover:bg-red-500">Remove</button>
                         </div>
@@ -179,35 +179,35 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
                     </>
                   ) : (
                     <div className="flex flex-col items-center justify-center gap-1 text-center p-2">
-                      <span className="text-2xl text-gray-300 font-light">?</span>
-                      {!isView && <span className="text-[9px] text-gray-400">Upload photo</span>}
+                      <span className="text-2xl text-text-muted font-light">?</span>
+                      {!isView && <span className="text-[9px] text-text-muted">Upload photo</span>}
                     </div>
                   )}
                 </div>
                 {!isView && <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />}
-                {errors.image && <p className="text-[11px] text-red-500 text-center">{errors.image}</p>}
+                {errors.image && <p className="text-[11px] text-danger text-center">{errors.image}</p>}
               </div>
 
               {/* Name */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Name <span className="text-red-500">*</span></label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Name <span className="text-danger">*</span></label>
                 {isView ? (
-                  <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100">{form.name || "—"}</div>
+                  <div className="text-sm font-semibold text-text-primary bg-surface-muted px-3 py-2 rounded-xl border border-border">{form.name || "—"}</div>
                 ) : (
                   <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Priya Sharma" className="h-9 text-xs" />
                 )}
-                {errors.name && <p className="text-[11px] text-red-500 mt-1">{errors.name}</p>}
+                {errors.name && <p className="text-[11px] text-danger mt-1">{errors.name}</p>}
               </div>
 
               {/* Designation */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Designation</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Designation</label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100">{form.designation || "—"}</div>
+                  <div className="text-xs text-text-secondary bg-surface-muted px-3 py-2 rounded-xl border border-border">{form.designation || "—"}</div>
                 ) : (
                   <Input value={form.designation} onChange={(e) => set("designation", e.target.value)} placeholder="e.g. Interior Designer" className="h-9 text-xs" />
                 )}
-                {errors.designation && <p className="text-[11px] text-red-500 mt-1">{errors.designation}</p>}
+                {errors.designation && <p className="text-[11px] text-danger mt-1">{errors.designation}</p>}
               </div>
             </div>
 
@@ -215,24 +215,24 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
             <div className="flex-1 space-y-3.5 min-w-0">
               {/* Review Text */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Review Text <span className="text-red-500">*</span></label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Review Text <span className="text-danger">*</span></label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 bg-gray-50/80 rounded-xl p-3 border border-gray-100 leading-relaxed min-h-[90px]">{form.review || "—"}</div>
+                  <div className="text-xs text-text-secondary bg-surface-muted rounded-xl p-3 border border-border leading-relaxed min-h-[90px]">{form.review || "—"}</div>
                 ) : (
                   <textarea
                     value={form.review}
                     onChange={(e) => set("review", e.target.value)}
                     placeholder="Customer's review message…"
                     rows={4}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+                    className="w-full rounded-xl border border-input bg-input-bg text-text-primary px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
                   />
                 )}
-                {errors.review && <p className="text-[11px] text-red-500 mt-1">{errors.review}</p>}
+                {errors.review && <p className="text-[11px] text-danger mt-1">{errors.review}</p>}
               </div>
 
               {/* Rating */}
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Rating</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Rating</label>
                 {isView ? (
                   <StarRating rating={form.rating} />
                 ) : (
@@ -250,7 +250,7 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
               {/* Status + Order */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Status</label>
+                  <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Status</label>
                   {isView ? (
                     <div className="pt-0.5"><StatusBadge status={form.status} /></div>
                   ) : (
@@ -261,9 +261,9 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
                   )}
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Display Order</label>
+                  <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Display Order</label>
                   {isView ? (
-                    <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 font-mono">{form.order ?? 0}</div>
+                    <div className="text-xs font-semibold text-text-secondary bg-surface-muted px-3 py-2 rounded-xl border border-border font-mono">{form.order ?? 0}</div>
                   ) : (
                     <Input type="number" value={form.order} onChange={(e) => set("order", e.target.value)} placeholder="0" className="h-9 text-xs" />
                   )}
@@ -273,10 +273,10 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
           </div>
         )}
 
-        <DialogFooter className="mt-2 pt-3 border-t border-gray-100">
+        <DialogFooter className="mt-2 pt-3 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose} className="text-xs">{isView ? "Close" : "Cancel"}</Button>
           {!isView && !viewLoading && (
-            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button size="sm" onClick={handleSave} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground">
               {mode === "create" ? "Create" : "Save Changes"}
             </Button>
           )}
@@ -468,7 +468,7 @@ export default function TestimonialsSection() {
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="relative flex-1 max-w-xs">
-          <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+          <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
           <Input
             placeholder="Search testimonials…"
             value={search}
@@ -480,22 +480,22 @@ export default function TestimonialsSection() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400 select-none">{selectedIds.size} selected</span>
+          <span className="text-xs text-text-muted select-none">{selectedIds.size} selected</span>
           <button
             disabled={selectedIds.size === 0}
             onClick={handleBulkChangeStatus}
-            className="h-8 px-3 rounded-md border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:border-indigo-300 hover:text-indigo-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-8 px-3 rounded-md border border-border bg-surface text-xs font-medium text-text-secondary hover:border-primary hover:text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Change Status
           </button>
           <button
             disabled={selectedIds.size === 0}
             onClick={() => setPendingDelete({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected item(s)` })}
-            className="h-8 px-3 rounded-md border border-red-200 bg-red-50 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-8 px-3 rounded-md border border-red-500/25 bg-red-500/10 text-xs font-medium text-danger hover:bg-red-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Delete
           </button>
-          <Button size="sm" onClick={() => setModal({ mode: "create" })} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5">
+          <Button size="sm" onClick={() => setModal({ mode: "create" })} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground gap-1.5">
             <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
             Add Testimonial
           </Button>
@@ -504,73 +504,73 @@ export default function TestimonialsSection() {
 
       {/* Error banner */}
       {apiError && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-600">
+        <div className="rounded-lg bg-red-500/10 border border-red-500/25 px-4 py-2.5 text-xs text-danger">
           Could not load from API — check your backend. ({apiError})
         </div>
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-surface rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-100 bg-gray-50/60">
+            <tr className="border-b border-border bg-table-header">
               <th className="w-10 px-4 py-3">
                 <input
                   type="checkbox"
                   checked={filtered.length > 0 && filtered.every(i => selectedIds.has(i.id))}
                   onChange={handleSelectAll}
-                  className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                  className="w-3.5 h-3.5 rounded border-border accent-primary cursor-pointer"
                 />
               </th>
               {["S.No", "ID", "Image", "Name", "Designation", "Rating", "Order", "Status", "Actions"].map(h => (
-                <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">{h}</th>
+                <th key={h} className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={10} className="text-center py-10 text-xs text-gray-400 animate-pulse">
+                <td colSpan={10} className="text-center py-10 text-xs text-text-muted animate-pulse">
                   Loading testimonials…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={10} className="text-center py-10 text-sm text-gray-400">No testimonials found.</td>
+                <td colSpan={10} className="text-center py-10 text-sm text-text-muted">No testimonials found.</td>
               </tr>
             ) : (
               filtered.map((item, index) => (
-                <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
+                <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
                   <td className="w-10 px-4 py-3">
                     <input
                       type="checkbox"
                       checked={selectedIds.has(item.id)}
                       onChange={() => handleSelectRow(item.id)}
-                      className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer"
+                      className="w-3.5 h-3.5 rounded border-border accent-primary cursor-pointer"
                     />
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-400 text-center">{index + 1}</td>
-                  <td className="px-4 py-3 text-xs font-mono text-gray-400">{item.id}</td>
+                  <td className="px-4 py-3 text-xs text-text-muted text-center">{index + 1}</td>
+                  <td className="px-4 py-3 text-xs font-mono text-text-muted">{item.id}</td>
                   <td className="px-4 py-3"><ImageThumb src={item.imageUrl} name={item.name} /></td>
-                  <td className="px-4 py-3 text-xs font-medium text-gray-800">{item.name}</td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{item.designation}</td>
+                  <td className="px-4 py-3 text-xs font-medium text-text-primary">{item.name}</td>
+                  <td className="px-4 py-3 text-xs text-text-secondary">{item.designation}</td>
                   <td className="px-4 py-3"><StarRating rating={item.rating} /></td>
-                  <td className="px-4 py-3 text-xs text-gray-600 text-center">{item.order}</td>
+                  <td className="px-4 py-3 text-xs text-text-secondary text-center">{item.order}</td>
                   <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setModal({ mode: "view", item })}
                         title="View"
-                        className="w-7 h-7 rounded-md bg-blue-50 text-blue-500 flex items-center justify-center hover:bg-blue-100 transition-colors"
+                        className="w-7 h-7 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center hover:bg-blue-500/20 transition-colors"
                       >
                         <FontAwesomeIcon icon={faEye} className="text-xs" />
                       </button>
                       <button
                         onClick={() => setModal({ mode: "edit", item })}
                         title="Edit"
-                        className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors"
+                        className="w-7 h-7 rounded-md bg-emerald-500/10 text-primary flex items-center justify-center hover:bg-emerald-500/20 transition-colors"
                       >
                         <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                       </button>
@@ -579,8 +579,8 @@ export default function TestimonialsSection() {
                         title={item.status === "Active" ? "Set Inactive" : "Set Active"}
                         className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
                           item.status === "Active"
-                            ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                            : "bg-gray-100 text-gray-400 hover:bg-gray-200"
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+                            : "bg-surface-muted text-text-muted hover:bg-border"
                         }`}
                       >
                         <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
@@ -588,7 +588,7 @@ export default function TestimonialsSection() {
                       <button
                         onClick={() => setPendingDelete({ ids: [item.id], label: item.name })}
                         title="Delete"
-                        className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors"
+                        className="w-7 h-7 rounded-md bg-red-500/10 text-danger flex items-center justify-center hover:bg-red-500/20 transition-colors"
                       >
                         <FontAwesomeIcon icon={faTrash} className="text-xs" />
                       </button>

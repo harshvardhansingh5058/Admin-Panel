@@ -64,12 +64,12 @@ export function validateUrl(url) {
 const POPULAR_PLATFORMS = ["Facebook", "Instagram", "Twitter", "LinkedIn", "YouTube", "Telegram", "WhatsApp"];
 
 const statusCls = {
-  Active: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Inactive: "bg-gray-100 text-gray-500 border-gray-200",
+  Active: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+  Inactive: "bg-surface-muted text-text-muted border-border",
 };
 const statusDot = {
   Active: "bg-emerald-500",
-  Inactive: "bg-gray-400",
+  Inactive: "bg-text-muted",
 };
 
 const emptyForm = { platform: "", link: "", order: 0, status: "Active" };
@@ -321,23 +321,23 @@ export default function SocialLinksSection() {
     <div className="space-y-4">
       {/* Header & Breadcrumb */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-800">Social Links Configuration</h1>
-        <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
-          <span className="text-emerald-600 font-medium">Dashboard</span>
-          <span className="text-gray-400">/</span>
-          <span className="text-gray-500">Configuration</span>
-          <span className="text-gray-400">/</span>
-          <span className="text-gray-500">Social Links</span>
+        <h1 className="text-2xl font-bold text-text-primary">Social Links Configuration</h1>
+        <div className="text-xs text-text-muted mt-1 flex items-center gap-1.5">
+          <span className="text-primary font-medium">Dashboard</span>
+          <span className="text-text-muted">/</span>
+          <span className="text-text-muted">Configuration</span>
+          <span className="text-text-muted">/</span>
+          <span className="text-text-muted">Social Links</span>
         </div>
       </div>
 
       {/* Main Card */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+      <div className="bg-surface rounded-xl border border-border shadow-sm">
         {/* Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-gray-100 flex-wrap">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border-b border-border flex-wrap">
           {/* Search by platform */}
           <div className="relative flex-1 max-w-xs">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
             <input
               type="text"
               placeholder="Search platform…"
@@ -346,7 +346,7 @@ export default function SocialLinksSection() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full border border-gray-200 rounded-lg pl-8 pr-3 h-8 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full border border-border bg-input-bg rounded-lg pl-8 pr-3 h-8 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
 
@@ -366,8 +366,8 @@ export default function SocialLinksSection() {
                 }}
                 className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
                   statusF === s.value
-                    ? "bg-emerald-600 text-white border-emerald-600"
-                    : "bg-white text-gray-500 border-gray-200 hover:border-emerald-300"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-surface text-text-secondary border-border hover:border-primary/50"
                 }`}
               >
                 {s.label}
@@ -377,14 +377,14 @@ export default function SocialLinksSection() {
 
           {/* Bulk Actions + Add */}
           <div className="ml-auto flex items-center gap-2 flex-wrap">
-            <span className={`text-xs font-medium whitespace-nowrap ${selectedIds.size === 0 ? "text-gray-300" : "text-gray-500"}`}>
+            <span className={`text-xs font-medium whitespace-nowrap ${selectedIds.size === 0 ? "text-text-muted/60" : "text-text-secondary"}`}>
               {selectedIds.size} selected
             </span>
             <button
               type="button"
               onClick={handleBulkChangeStatus}
               disabled={selectedIds.size === 0}
-              className="px-3 py-1.5 rounded-full text-xs font-medium border border-gray-200 text-gray-600 bg-white hover:border-emerald-300 hover:text-emerald-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3 py-1.5 rounded-full text-xs font-medium border border-border text-text-secondary bg-surface hover:border-primary/50 hover:text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Change Status
             </button>
@@ -392,14 +392,14 @@ export default function SocialLinksSection() {
               type="button"
               onClick={() => setDelTarget({ id: null, platform: `${selectedIds.size} social link(s)`, bulk: true })}
               disabled={selectedIds.size === 0}
-              className="px-3 py-1.5 rounded-full text-xs font-medium border border-red-200 text-red-500 bg-white hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3 py-1.5 rounded-full text-xs font-medium border border-red-500/30 text-danger bg-surface hover:bg-red-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Delete
             </button>
             <button
               type="button"
               onClick={openAdd}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm shadow-emerald-200 transition cursor-pointer"
+              className="bg-primary hover:bg-emerald-700 text-primary-foreground text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition cursor-pointer"
             >
               <FontAwesomeIcon icon={faPlus} className="text-[11px]" />
               <span>Add Social Link</span>
@@ -410,19 +410,19 @@ export default function SocialLinksSection() {
         {/* Content */}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-emerald-500 text-2xl" />
-            <p className="text-xs text-gray-400">Loading social links…</p>
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-2xl" />
+            <p className="text-xs text-text-muted">Loading social links…</p>
           </div>
         ) : apiError ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <div className="w-10 h-10 rounded-full bg-red-50 text-red-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-red-500/10 text-danger flex items-center justify-center">
               <FontAwesomeIcon icon={faTriangleExclamation} />
             </div>
-            <p className="text-xs text-red-500 font-medium">{apiError}</p>
+            <p className="text-xs text-danger font-medium">{apiError}</p>
             <button
               type="button"
               onClick={() => setRefresh((n) => n + 1)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-medium hover:bg-emerald-100 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-primary text-xs font-medium hover:bg-emerald-500/20 transition-colors cursor-pointer"
             >
               <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px]" /> Retry
             </button>
@@ -432,54 +432,54 @@ export default function SocialLinksSection() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/60">
+                  <tr className="border-b border-border bg-table-header">
                     <th className="px-4 py-3 w-8">
                       <input
                         type="checkbox"
                         checked={allPageSelected}
                         onChange={handleSelectAll}
-                        className="w-3.5 h-3.5 rounded border-gray-300 text-emerald-600 cursor-pointer accent-emerald-600"
+                        className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600"
                       />
                     </th>
                     {["S.No", "Platform", "Link", "Order", "Status", "Actions"].map((h) => (
-                      <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
+                      <th key={h} className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">
                         {h}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-border/60">
                   {items.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center py-14">
                         <div className="flex flex-col items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gray-50 text-gray-300 flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-surface-muted text-text-muted flex items-center justify-center">
                             <FontAwesomeIcon icon={faGlobe} className="text-lg" />
                           </div>
-                          <p className="text-xs text-gray-400">No social links found.</p>
+                          <p className="text-xs text-text-muted">No social links found.</p>
                         </div>
                       </td>
                     </tr>
                   ) : (
                     items.map((row, idx) => (
-                      <tr key={row.id} className={`hover:bg-gray-50/60 transition-colors ${selectedIds.has(row.id) ? "bg-emerald-50/40" : ""}`}>
+                      <tr key={row.id} className={`hover:bg-surface-muted/70 transition-colors ${selectedIds.has(row.id) ? "bg-emerald-500/10" : ""}`}>
                         <td className="px-4 py-3">
                           <input
                             type="checkbox"
                             checked={selectedIds.has(row.id)}
                             onChange={() => handleSelectRow(row.id)}
-                            className="w-3.5 h-3.5 rounded border-gray-300 text-emerald-600 cursor-pointer accent-emerald-600"
+                            className="w-3.5 h-3.5 rounded border-border text-primary cursor-pointer accent-emerald-600"
                           />
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-400">
+                        <td className="px-4 py-3 text-xs text-text-muted">
                           {(page - 1) * PER_PAGE + idx + 1}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-emerald-500/15 text-primary flex items-center justify-center shrink-0">
                               <FontAwesomeIcon icon={faGlobe} className="text-xs" />
                             </div>
-                            <span className="text-xs font-semibold text-gray-800">{row.platform}</span>
+                            <span className="text-xs font-semibold text-text-primary">{row.platform}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3 max-w-xs">
@@ -488,17 +488,17 @@ export default function SocialLinksSection() {
                               href={row.link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs text-emerald-700 hover:underline truncate max-w-full"
+                              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline truncate max-w-full"
                               title={row.link}
                             >
                               <span className="truncate">{row.link}</span>
                               <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-[10px] shrink-0" />
                             </a>
                           ) : (
-                            <span className="text-xs text-gray-400">—</span>
+                            <span className="text-xs text-text-muted">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-600 font-mono">{row.order}</td>
+                        <td className="px-4 py-3 text-xs text-text-secondary font-mono">{row.order}</td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusCls[row.status]}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${statusDot[row.status]}`} />
@@ -511,7 +511,7 @@ export default function SocialLinksSection() {
                               type="button"
                               onClick={() => toggleStatus(row)}
                               title="Change Status"
-                              className="w-7 h-7 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center hover:bg-amber-100 transition-colors cursor-pointer"
+                              className="w-7 h-7 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center hover:bg-amber-500/25 transition-colors cursor-pointer"
                             >
                               <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
                             </button>
@@ -519,7 +519,7 @@ export default function SocialLinksSection() {
                               type="button"
                               onClick={() => openEdit(row)}
                               title="Edit"
-                              className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors cursor-pointer"
+                              className="w-7 h-7 rounded-md bg-emerald-500/15 text-primary flex items-center justify-center hover:bg-emerald-500/25 transition-colors cursor-pointer"
                             >
                               <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                             </button>
@@ -527,7 +527,7 @@ export default function SocialLinksSection() {
                               type="button"
                               onClick={() => setDelTarget(row)}
                               title="Delete"
-                              className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors cursor-pointer"
+                              className="w-7 h-7 rounded-md bg-red-500/15 text-danger flex items-center justify-center hover:bg-red-500/25 transition-colors cursor-pointer"
                             >
                               <FontAwesomeIcon icon={faTrash} className="text-xs" />
                             </button>
@@ -553,19 +553,19 @@ export default function SocialLinksSection() {
 
       {/* Add / Edit Modal */}
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+          <div className="bg-surface border border-border rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
               <div className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faGlobe} className="text-emerald-600 text-sm" />
-                <h2 className="text-sm font-semibold text-gray-800">
+                <FontAwesomeIcon icon={faGlobe} className="text-primary text-sm" />
+                <h2 className="text-sm font-semibold text-text-primary">
                   {modal.mode === "add" ? "Add Social Link" : "Edit Social Link"}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => { setModal(null); setModalErrors({}); }}
-                className="w-7 h-7 rounded-md hover:bg-gray-100 text-gray-400 flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-md hover:bg-surface-muted text-text-muted flex items-center justify-center cursor-pointer"
               >
                 <FontAwesomeIcon icon={faXmark} />
               </button>
@@ -573,23 +573,23 @@ export default function SocialLinksSection() {
 
             <form onSubmit={handleSave} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Platform Name *</label>
+                <label className="block text-xs font-medium text-text-secondary mb-1.5">Platform Name *</label>
                 <input
                   type="text"
                   placeholder="e.g. Facebook, Instagram, WhatsApp"
                   value={modal.data.platform}
                   onChange={(e) => setField("platform", e.target.value)}
-                  className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${
-                    modalErrors.platform ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-emerald-500"
+                  className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg placeholder:text-text-muted focus:outline-none focus:ring-2 ${
+                    modalErrors.platform ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"
                   }`}
                 />
                 {modalErrors.platform && (
-                  <p className="text-[11px] text-red-500 mt-1">{modalErrors.platform}</p>
+                  <p className="text-[11px] text-danger mt-1">{modalErrors.platform}</p>
                 )}
 
                 {modal.mode === "add" && (
                   <div className="flex items-center gap-1.5 flex-wrap mt-2">
-                    <span className="text-[10px] text-gray-400">Quick:</span>
+                    <span className="text-[10px] text-text-muted">Quick:</span>
                     {POPULAR_PLATFORMS.slice(0, 5).map((p) => (
                       <button
                         key={p}
@@ -600,7 +600,7 @@ export default function SocialLinksSection() {
                             setField("link", `https://${p.toLowerCase()}.com`);
                           }
                         }}
-                        className="text-[10px] bg-gray-100 hover:bg-emerald-50 hover:text-emerald-700 text-gray-600 px-2 py-0.5 rounded transition cursor-pointer"
+                        className="text-[10px] bg-surface-muted hover:bg-emerald-500/15 hover:text-primary text-text-secondary border border-border px-2 py-0.5 rounded transition cursor-pointer"
                       >
                         +{p}
                       </button>
@@ -610,18 +610,18 @@ export default function SocialLinksSection() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Link URL</label>
+                <label className="block text-xs font-medium text-text-secondary mb-1.5">Link URL</label>
                 <input
                   type="text"
                   placeholder="https://..."
                   value={modal.data.link}
                   onChange={(e) => setField("link", e.target.value)}
-                  className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${
-                    modalErrors.link ? "border-red-400 focus:ring-red-200 bg-red-50/20" : "border-gray-200 focus:ring-emerald-500"
+                  className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg placeholder:text-text-muted focus:outline-none focus:ring-2 ${
+                    modalErrors.link ? "border-danger focus:ring-danger/25 bg-red-500/5" : "border-border focus:ring-primary/30"
                   }`}
                 />
                 {modalErrors.link && (
-                  <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-red-600">
+                  <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-danger">
                     <span className="flex items-center gap-1">
                       <FontAwesomeIcon icon={faCircleExclamation} className="text-[10px]" />
                       <span>{modalErrors.link}</span>
@@ -630,35 +630,35 @@ export default function SocialLinksSection() {
                       <button
                         type="button"
                         onClick={() => setField("link", `https://${modal.data.link.trim()}`)}
-                        className="text-emerald-700 hover:text-emerald-800 font-semibold underline text-[10px] cursor-pointer whitespace-nowrap"
+                        className="text-primary hover:underline font-semibold underline text-[10px] cursor-pointer whitespace-nowrap"
                       >
                         Add https://
                       </button>
                     )}
                   </div>
                 )}
-                <p className="text-[10px] text-gray-400 mt-1">Must be a complete HTTP or HTTPS URL (optional)</p>
+                <p className="text-[10px] text-text-muted mt-1">Must be a complete HTTP or HTTPS URL (optional)</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Display Order</label>
+                  <label className="block text-xs font-medium text-text-secondary mb-1.5">Display Order</label>
                   <input
                     type="number"
                     value={modal.data.order}
                     onChange={(e) => setField("order", e.target.value === "" ? 0 : Number(e.target.value))}
-                    className={`w-full border rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 ${
-                      modalErrors.order ? "border-red-400 focus:ring-red-200" : "border-gray-200 focus:ring-emerald-500"
+                    className={`w-full border rounded-lg px-3 py-2 text-xs text-text-primary bg-input-bg focus:outline-none focus:ring-2 ${
+                      modalErrors.order ? "border-danger focus:ring-danger/25" : "border-border focus:ring-primary/30"
                     }`}
                   />
-                  {modalErrors.order && <p className="text-[11px] text-red-500 mt-1">{modalErrors.order}</p>}
+                  {modalErrors.order && <p className="text-[11px] text-danger mt-1">{modalErrors.order}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1.5">Status</label>
+                  <label className="block text-xs font-medium text-text-secondary mb-1.5">Status</label>
                   <select
                     value={modal.data.status}
                     onChange={(e) => setField("status", e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+                    className="w-full border border-border rounded-lg px-3 py-2 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30 bg-input-bg"
                   >
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
@@ -666,19 +666,19 @@ export default function SocialLinksSection() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-gray-100">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-border">
                 <button
                   type="button"
                   onClick={() => { setModal(null); setModalErrors({}); }}
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 rounded-lg bg-primary hover:bg-emerald-700 text-primary-foreground text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {saving && <FontAwesomeIcon icon={faSpinner} className="animate-spin text-xs" />}
                   {modal.mode === "add" ? "Create Link" : "Save Changes"}
@@ -691,21 +691,21 @@ export default function SocialLinksSection() {
 
       {/* Delete Confirmation Modal */}
       {delTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <div className="w-11 h-11 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay backdrop-blur-sm p-4">
+          <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div className="w-11 h-11 rounded-full bg-red-500/15 text-danger flex items-center justify-center mx-auto mb-4">
               <FontAwesomeIcon icon={faTrash} />
             </div>
-            <h3 className="text-sm font-semibold text-gray-800 text-center mb-1">Delete Social Link?</h3>
-            <p className="text-xs text-gray-500 text-center mb-6">
-              <strong>{delTarget.platform}</strong> will be removed.
+            <h3 className="text-sm font-semibold text-text-primary text-center mb-1">Delete Social Link?</h3>
+            <p className="text-xs text-text-muted text-center mb-6">
+              <strong className="text-text-primary">{delTarget.platform}</strong> will be removed.
             </p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setDelTarget(null)}
                 disabled={deleting}
-                className="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+                className="flex-1 px-4 py-2 rounded-lg border border-border text-xs font-medium text-text-secondary hover:bg-surface-muted transition cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>

@@ -64,8 +64,8 @@ const emptyForm = {
 function StatusBadge({ status }) {
   const isActive = status === "Active";
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${isActive ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-gray-100 text-gray-500 border-gray-200"}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-gray-400"}`} />
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${isActive ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25" : "bg-surface-muted text-text-muted border-border"}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-text-muted"}`} />
       {status}
     </span>
   );
@@ -73,7 +73,7 @@ function StatusBadge({ status }) {
 
 function FlagBadge({ icon, label, active }) {
   return active ? (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-600 border border-indigo-100">
+    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-primary border border-emerald-500/20">
       <FontAwesomeIcon icon={icon} className="text-[9px]" />{label}
     </span>
   ) : null;
@@ -81,11 +81,11 @@ function FlagBadge({ icon, label, active }) {
 
 function ProductThumb({ src, name }) {
   if (!src) return (
-    <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center border border-gray-200">
-      <FontAwesomeIcon icon={faImage} className="text-gray-300 text-sm" />
+    <div className="w-10 h-10 rounded-lg bg-surface-muted flex items-center justify-center border border-border">
+      <FontAwesomeIcon icon={faImage} className="text-text-muted text-sm" />
     </div>
   );
-  return <img src={src} alt={name} className="w-10 h-10 rounded-lg object-cover border border-gray-100 bg-white" />;
+  return <img src={src} alt={name} className="w-10 h-10 rounded-lg object-cover border border-border bg-surface-muted" />;
 }
 
 function Toggle({ checked, onChange, disabled }) {
@@ -94,7 +94,7 @@ function Toggle({ checked, onChange, disabled }) {
       type="button"
       onClick={() => !disabled && onChange(!checked)}
       disabled={disabled}
-      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none ${checked ? "bg-indigo-600" : "bg-gray-200"} ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none ${checked ? "bg-primary" : "bg-surface-muted border border-border"} ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
     >
       <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${checked ? "translate-x-[18px]" : "translate-x-[2px]"}`} />
     </button>
@@ -107,21 +107,21 @@ function MainImageUploader({ label, preview, isView, error, onChange, onRemove, 
   return (
     <div className="flex flex-col">
       {label && (
-        <label className="text-xs font-semibold text-gray-700 mb-1.5 block tracking-tight">{label}</label>
+        <label className="text-xs font-semibold text-text-secondary mb-1.5 block tracking-tight">{label}</label>
       )}
       <div className={`w-full ${heightClass} rounded-2xl border-2 transition-all duration-200 overflow-hidden flex flex-col items-center justify-center ${isView
-          ? "border-gray-200/90 bg-gray-50/60"
+          ? "border-border bg-surface-muted/60"
           : preview
-            ? "border-gray-200 bg-gray-50/40"
-            : "border-dashed border-indigo-200 bg-indigo-50/20 hover:border-indigo-400 hover:bg-indigo-50/40 cursor-pointer"
+            ? "border-border bg-surface-muted/40"
+            : "border-dashed border-emerald-500/35 bg-emerald-500/5 hover:border-primary hover:bg-emerald-500/10 cursor-pointer"
         }`}>
         {preview ? (
-          <div className="relative group w-full h-full flex items-center justify-center p-2 bg-white/70">
+          <div className="relative group w-full h-full flex items-center justify-center p-2 bg-surface-muted/70">
             <img src={preview} alt="Product" className="max-h-[145px] w-auto max-w-full object-contain rounded-xl transition-transform duration-300 group-hover:scale-105 drop-shadow-sm" />
             {!isView && (
-              <div className="absolute inset-0 bg-gray-900/50 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center gap-2 rounded-2xl p-4">
-                <button type="button" onClick={() => ref.current?.click()} className="inline-flex items-center gap-1.5 bg-white text-gray-800 text-xs font-semibold px-2.5 py-1 rounded-lg hover:bg-gray-100 shadow-md transition-transform active:scale-95 cursor-pointer">
-                  <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px] text-gray-600" /> Change
+              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center gap-2 rounded-2xl p-4">
+                <button type="button" onClick={() => ref.current?.click()} className="inline-flex items-center gap-1.5 bg-surface text-text-primary text-xs font-semibold px-2.5 py-1 rounded-lg hover:bg-surface-muted shadow-md transition-transform active:scale-95 cursor-pointer border border-border">
+                  <FontAwesomeIcon icon={faArrowRotateRight} className="text-[10px] text-text-secondary" /> Change
                 </button>
                 <button type="button" onClick={onRemove} className="inline-flex items-center gap-1.5 bg-red-600 text-white text-xs font-semibold px-2.5 py-1 rounded-lg hover:bg-red-700 shadow-md transition-transform active:scale-95 cursor-pointer">
                   <FontAwesomeIcon icon={faTrashCan} className="text-[10px]" /> Remove
@@ -131,12 +131,12 @@ function MainImageUploader({ label, preview, isView, error, onChange, onRemove, 
           </div>
         ) : (
           <div onClick={() => !isView && ref.current?.click()} className={`w-full h-full flex flex-col items-center justify-center gap-1.5 p-3 text-center ${!isView ? "cursor-pointer" : ""}`}>
-            <div className="w-10 h-10 rounded-xl bg-indigo-100/70 text-indigo-600 flex items-center justify-center text-base shadow-sm transition-transform duration-200">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-primary flex items-center justify-center text-base shadow-sm transition-transform duration-200">
               <FontAwesomeIcon icon={isView ? faImage : faCloudArrowUp} />
             </div>
             <div>
-              <p className="text-xs font-semibold text-gray-700">{!isView ? "Click to upload image" : "No image uploaded"}</p>
-              {!isView && <p className="text-[10px] text-gray-400 mt-0.5 font-normal">PNG, JPG, WEBP up to 5MB</p>}
+              <p className="text-xs font-semibold text-text-primary">{!isView ? "Click to upload image" : "No image uploaded"}</p>
+              {!isView && <p className="text-[10px] text-text-muted mt-0.5 font-normal">PNG, JPG, WEBP up to 5MB</p>}
             </div>
           </div>
         )}
@@ -161,8 +161,8 @@ function SortableImage({ id, src, index, isView, onRemove }) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`relative group w-[66px] h-[66px] shrink-0 rounded-xl overflow-hidden border bg-gray-50 shadow-sm select-none ${
-        isDragging ? "ring-2 ring-indigo-400 border-indigo-300 scale-105" : "border-gray-200"
+      className={`relative group w-[66px] h-[66px] shrink-0 rounded-xl overflow-hidden border bg-surface-muted shadow-sm select-none ${
+        isDragging ? "ring-2 ring-primary border-primary scale-105" : "border-border"
       }`}
     >
       {/* Drag handle overlay */}
@@ -237,16 +237,16 @@ function MultiImageUploader({ previews, isView, error, onChange, onRemove, onReo
   return (
     <div className="flex flex-col">
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-xs font-semibold text-gray-700 tracking-tight">Additional Images</label>
+        <label className="text-xs font-semibold text-text-secondary tracking-tight">Additional Images</label>
         {!isView && previews.length > 1 && (
-          <span className="text-[10px] text-gray-400 flex items-center gap-1">
+          <span className="text-[10px] text-text-muted flex items-center gap-1">
             <span>⠿</span> Drag to reorder
           </span>
         )}
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
-          <div className="max-h-[148px] overflow-y-auto pr-1 flex flex-wrap gap-2 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-200 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-gray-300">
+          <div className="max-h-[148px] overflow-y-auto pr-1 flex flex-wrap gap-2 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-text-muted">
             {previews.map((src, i) => (
               <SortableImage
                 key={ids[i] ?? i}
@@ -261,7 +261,7 @@ function MultiImageUploader({ previews, isView, error, onChange, onRemove, onReo
               <button
                 type="button"
                 onClick={() => ref.current?.click()}
-                className="w-[66px] h-[66px] shrink-0 rounded-xl border-2 border-dashed border-gray-200 hover:border-indigo-300 text-gray-300 hover:text-indigo-400 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+                className="w-[66px] h-[66px] shrink-0 rounded-xl border-2 border-dashed border-border hover:border-primary text-text-muted hover:text-primary flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer bg-surface-muted/40"
               >
                 <FontAwesomeIcon icon={faPlus} className="text-xs" />
                 <span className="text-[9px]">Add</span>
@@ -271,7 +271,7 @@ function MultiImageUploader({ previews, isView, error, onChange, onRemove, onReo
         </SortableContext>
       </DndContext>
       {!isView && <input ref={ref} type="file" accept="image/*" multiple className="hidden" onChange={handleChange} />}
-      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+      {error && <p className="text-[11px] text-danger mt-1">{error}</p>}
     </div>
   );
 }
@@ -610,48 +610,48 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
           <div className="space-y-3.5">
             {/* Product Name */}
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                Product Name {!isView && <span className="text-red-500">*</span>}
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                Product Name {!isView && <span className="text-danger">*</span>}
               </label>
               {isView ? (
-                <div className="text-sm font-semibold text-gray-800 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">{form.name || "—"}</div>
+                <div className="text-sm font-semibold text-text-primary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">{form.name || "—"}</div>
               ) : (
                 <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder="e.g. Elara Sofa" className="h-9 text-xs" />
               )}
-              {errors.name && <p className="text-[11px] text-red-500 mt-1">{errors.name}</p>}
+              {errors.name && <p className="text-[11px] text-danger mt-1">{errors.name}</p>}
             </div>
 
             {/* Slug — view/edit */}
             {isView && (
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Slug</label>
-                <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.slug || "—"}</div>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Slug</label>
+                <div className="text-xs text-text-secondary font-mono bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{form.slug || "—"}</div>
               </div>
             )}
 
             {/* Code */}
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Product Code / SKU</label>
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Product Code / SKU</label>
               {isView ? (
-                <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.code || "—"}</div>
+                <div className="text-xs text-text-secondary font-mono bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{form.code || "—"}</div>
               ) : (
                 <Input value={form.code} onChange={e => set("code", e.target.value)} placeholder="e.g. ELR-SF-001" className="h-9 text-xs font-mono" />
               )}
-              {errors.code && <p className="text-[11px] text-red-500 mt-1">{errors.code}</p>}
+              {errors.code && <p className="text-[11px] text-danger mt-1">{errors.code}</p>}
             </div>
 
             {/* Brand */}
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Brand</label>
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Brand</label>
               {isView ? (
-                <div className="text-xs text-gray-700 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{lookup(brands, form.brand_id)}</div>
+                <div className="text-xs text-text-secondary bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{lookup(brands, form.brand_id)}</div>
               ) : (
                 <Select value={form.brand_id} onValueChange={v => set("brand_id", v)}>
                   <SelectTrigger className="h-9 text-xs w-full">
                     <span className="truncate">
                       {form.brand_id
                         ? (lookup(brands, form.brand_id) !== "—" ? lookup(brands, form.brand_id) : (brands.length === 0 ? "Loading..." : "Select brand"))
-                        : <span className="text-gray-400">Select brand</span>}
+                        : <span className="text-text-muted">Select brand</span>}
                     </span>
                   </SelectTrigger>
                   <SelectContent>{brands.map(b => <SelectItem key={b.id} value={b.id} className="text-xs">{b.name}</SelectItem>)}</SelectContent>
@@ -661,19 +661,19 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
 
             {/* Colours multi-select */}
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                Colours {!isView && <span className="text-red-500">*</span>}
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                Colours {!isView && <span className="text-danger">*</span>}
               </label>
               {isView ? (
-                <div className="flex flex-wrap gap-1.5 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 min-h-[34px]">
+                <div className="flex flex-wrap gap-1.5 bg-surface-muted px-3 py-2 rounded-xl border border-border min-h-[34px]">
                   {(form.colour_ids ?? []).length === 0 ? (
-                    <span className="text-xs text-gray-400">—</span>
+                    <span className="text-xs text-text-muted">—</span>
                   ) : (
                     (form.colour_ids ?? []).map(id => {
                       const c = colours.find(x => x.id === id);
                       return c ? (
-                        <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-white border border-gray-200 text-gray-700">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-gray-200" style={{ backgroundColor: c.hex }} />
+                        <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface border border-border text-text-secondary">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-border dark:border-white/25" style={{ backgroundColor: c.hex }} />
                           {c.name}
                         </span>
                       ) : null;
@@ -688,20 +688,20 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                       {form.colour_ids.map(id => {
                         const c = colours.find(x => x.id === id);
                         return c ? (
-                          <span key={id} className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700">
-                            <span className="w-3 h-3 rounded-full shrink-0 border border-indigo-200" style={{ backgroundColor: c.hex }} />
+                          <span key={id} className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/25 text-primary">
+                            <span className="w-3 h-3 rounded-full shrink-0 border border-border dark:border-white/25" style={{ backgroundColor: c.hex }} />
                             {c.name}
-                            <button type="button" onClick={() => toggleColour(id)} className="w-3.5 h-3.5 rounded-full bg-indigo-200 hover:bg-indigo-300 flex items-center justify-center transition-colors ml-0.5 cursor-pointer text-indigo-700 font-bold text-[9px]">×</button>
+                            <button type="button" onClick={() => toggleColour(id)} className="w-3.5 h-3.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 flex items-center justify-center transition-colors ml-0.5 cursor-pointer text-primary font-bold text-[9px]">×</button>
                           </span>
                         ) : null;
                       })}
                     </div>
                   )}
                   {/* Dropdown list */}
-                  <div className="border border-input rounded-xl overflow-hidden bg-background">
-                    <div className="max-h-[120px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-200 [&::-webkit-scrollbar-thumb]:rounded-full">
+                  <div className="border border-input rounded-xl overflow-hidden bg-input-bg">
+                    <div className="max-h-[120px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full">
                       {colours.length === 0 ? (
-                        <p className="text-[11px] text-gray-400 px-3 py-2">Loading colours…</p>
+                        <p className="text-[11px] text-text-muted px-3 py-2">Loading colours…</p>
                       ) : (
                         colours.map(c => {
                           const selected = form.colour_ids.includes(c.id);
@@ -711,32 +711,32 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                               type="button"
                               onClick={() => toggleColour(c.id)}
                               className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors cursor-pointer ${
-                                selected ? "bg-indigo-50 text-indigo-700 font-semibold" : "text-gray-700 hover:bg-gray-50"
+                                selected ? "bg-emerald-500/15 text-primary font-semibold" : "text-text-secondary hover:bg-surface-muted"
                               }`}
                             >
-                              <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-gray-200" style={{ backgroundColor: c.hex }} />
+                              <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-border dark:border-white/25" style={{ backgroundColor: c.hex }} />
                               <span className="flex-1 truncate">{c.name}</span>
-                              {selected && <span className="text-indigo-600 text-[10px] font-bold">✓</span>}
+                              {selected && <span className="text-primary text-[10px] font-bold">✓</span>}
                             </button>
                           );
                         })
                       )}
                     </div>
                   </div>
-                  {errors.colour_ids && <p className="text-[11px] text-red-500 mt-1">{errors.colour_ids}</p>}
+                  {errors.colour_ids && <p className="text-[11px] text-danger mt-1">{errors.colour_ids}</p>}
                 </div>
               )}
             </div>
 
             {/* Sizes tag input */}
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Sizes <span className="text-gray-400 font-normal">(optional)</span></label>
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Sizes <span className="text-text-muted font-normal">(optional)</span></label>
               {isView ? (
-                <div className="flex flex-wrap gap-1.5 bg-gray-50/80 px-3 py-2 rounded-xl border border-gray-100 min-h-[34px]">
+                <div className="flex flex-wrap gap-1.5 bg-surface-muted px-3 py-2 rounded-xl border border-border min-h-[34px]">
                   {(form.sizes ?? []).length === 0
-                    ? <span className="text-xs text-gray-400">—</span>
+                    ? <span className="text-xs text-text-muted">—</span>
                     : (form.sizes ?? []).map(s => (
-                        <span key={s} className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">{s}</span>
+                        <span key={s} className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface text-text-secondary border border-border">{s}</span>
                       ))
                   }
                 </div>
@@ -745,9 +745,9 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                   {form.sizes.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {form.sizes.map(s => (
-                        <span key={s} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 border border-gray-200 text-gray-700">
+                        <span key={s} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-surface-muted border border-border text-text-secondary">
                           {s}
-                          <button type="button" onClick={() => removeSize(s)} className="w-3.5 h-3.5 rounded-full bg-gray-300 hover:bg-gray-400 flex items-center justify-center transition-colors ml-0.5 cursor-pointer text-gray-700 font-bold text-[9px]">×</button>
+                          <button type="button" onClick={() => removeSize(s)} className="w-3.5 h-3.5 rounded-full bg-border hover:bg-text-muted/30 flex items-center justify-center transition-colors ml-0.5 cursor-pointer text-text-primary font-bold text-[9px]">×</button>
                         </span>
                       ))}
                     </div>
@@ -766,16 +766,16 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
             {/* Material */}
             <div className="grid grid-cols-1 gap-3">
               <div className="min-w-0">
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Material</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Material</label>
                 {isView ? (
-                  <div className="text-xs text-gray-700 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{lookup(materials, form.material_id)}</div>
+                  <div className="text-xs text-text-secondary bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{lookup(materials, form.material_id)}</div>
                 ) : (
                   <Select value={form.material_id} onValueChange={v => set("material_id", v)}>
                     <SelectTrigger className="h-9 text-xs w-full">
                       <span className="truncate">
                         {form.material_id
                           ? (lookup(materials, form.material_id) !== "—" ? lookup(materials, form.material_id) : (materials.length === 0 ? "Loading..." : "Select material"))
-                          : <span className="text-gray-400">Select material</span>}
+                          : <span className="text-text-muted">Select material</span>}
                       </span>
                     </SelectTrigger>
                     <SelectContent>{materials.map(m => <SelectItem key={m.id} value={m.id} className="text-xs">{m.name}</SelectItem>)}</SelectContent>
@@ -787,17 +787,17 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
             {/* Dimension + Delivery */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Dimension</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Dimension</label>
                 {isView ? (
-                  <div className="text-xs text-gray-700 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.dimension || "—"}</div>
+                  <div className="text-xs text-text-secondary bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{form.dimension || "—"}</div>
                 ) : (
                   <Input value={form.dimension} onChange={e => set("dimension", e.target.value)} placeholder="e.g. 220cm x 90cm" className="h-9 text-xs" />
                 )}
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Estimated Delivery (days)</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Estimated Delivery (days)</label>
                 {isView ? (
-                  <div className="text-xs text-gray-700 bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.estimated_delivery_days ? `${form.estimated_delivery_days} days` : "—"}</div>
+                  <div className="text-xs text-text-secondary bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{form.estimated_delivery_days ? `${form.estimated_delivery_days} days` : "—"}</div>
                 ) : (
                   <Input value={form.estimated_delivery_days} onChange={e => set("estimated_delivery_days", e.target.value)} placeholder="e.g. 5-7" className="h-9 text-xs" />
                 )}
@@ -810,17 +810,17 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
       case "categories":
         return (
           <div className="space-y-3.5">
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 px-3 py-2.5 text-xs text-indigo-600 font-medium">
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-xs text-primary font-medium">
               <FontAwesomeIcon icon={faLayerGroup} className="mr-1.5" />
               Select the 3-level category hierarchy for this product.
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                Parent Category {!isView && <span className="text-red-500">*</span>}
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                Parent Category {!isView && <span className="text-danger">*</span>}
               </label>
               {isView ? (
-                <div className="text-xs text-gray-700 font-semibold bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">
+                <div className="text-xs text-text-secondary font-semibold bg-surface-muted px-3.5 py-2 rounded-xl border border-border">
                   {lookup(categories, form.parent_category_id, form.parent_category_name)}
                 </div>
               ) : (
@@ -831,21 +831,21 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                         ? (lookup(categories, form.parent_category_id, form.parent_category_name) !== "—"
                             ? lookup(categories, form.parent_category_id, form.parent_category_name)
                             : (categories.length === 0 ? "Loading..." : "Select parent category"))
-                        : <span className="text-gray-400">Select parent category</span>}
+                        : <span className="text-text-muted">Select parent category</span>}
                     </span>
                   </SelectTrigger>
                   <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>)}</SelectContent>
                 </Select>
               )}
-              {errors.parent_category_id && <p className="text-[11px] text-red-500 mt-1">{errors.parent_category_id}</p>}
+              {errors.parent_category_id && <p className="text-[11px] text-danger mt-1">{errors.parent_category_id}</p>}
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                Sub Category {!isView && <span className="text-red-500">*</span>}
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                Sub Category {!isView && <span className="text-danger">*</span>}
               </label>
               {isView ? (
-                <div className="text-xs text-gray-700 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">
+                <div className="text-xs text-text-secondary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">
                   {lookup(subCategories, form.sub_category_id, form.sub_category_name)}
                 </div>
               ) : (
@@ -856,21 +856,21 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                         ? (lookup(subCategories, form.sub_category_id, form.sub_category_name) !== "—"
                             ? lookup(subCategories, form.sub_category_id, form.sub_category_name)
                             : (subCategories.length === 0 ? "Loading..." : "Select sub category"))
-                        : <span className="text-gray-400">{form.parent_category_id ? "Select sub category" : "Select parent first"}</span>}
+                        : <span className="text-text-muted">{form.parent_category_id ? "Select sub category" : "Select parent first"}</span>}
                     </span>
                   </SelectTrigger>
                   <SelectContent>{filteredSubs.map(s => <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>)}</SelectContent>
                 </Select>
               )}
-              {errors.sub_category_id && <p className="text-[11px] text-red-500 mt-1">{errors.sub_category_id}</p>}
+              {errors.sub_category_id && <p className="text-[11px] text-danger mt-1">{errors.sub_category_id}</p>}
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                Sub-Sub Category {!isView && <span className="text-red-500">*</span>}
+              <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                Sub-Sub Category {!isView && <span className="text-danger">*</span>}
               </label>
               {isView ? (
-                <div className="text-xs text-gray-700 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">
+                <div className="text-xs text-text-secondary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">
                   {lookup(subSubCategories, form.sub_sub_category_id, form.sub_sub_category_name)}
                 </div>
               ) : (
@@ -888,36 +888,36 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                         ? (lookup(subSubCategories, form.sub_sub_category_id, form.sub_sub_category_name) !== "—"
                             ? lookup(subSubCategories, form.sub_sub_category_id, form.sub_sub_category_name)
                             : (subSubCategories.length === 0 ? "Loading..." : "Select sub-sub category"))
-                        : <span className="text-gray-400">{form.sub_category_id ? "Select sub-sub category" : "Select sub first"}</span>}
+                        : <span className="text-text-muted">{form.sub_category_id ? "Select sub-sub category" : "Select sub first"}</span>}
                     </span>
                   </SelectTrigger>
                   <SelectContent>{filteredSubSubs.map(s => <SelectItem key={s.id} value={s.id} className="text-xs">{s.name}</SelectItem>)}</SelectContent>
                 </Select>
               )}
-              {errors.sub_sub_category_id && <p className="text-[11px] text-red-500 mt-1">{errors.sub_sub_category_id}</p>}
+              {errors.sub_sub_category_id && <p className="text-[11px] text-danger mt-1">{errors.sub_sub_category_id}</p>}
             </div>
 
             {/* Breadcrumb */}
             {(form.parent_category_id || form.sub_category_id || form.sub_sub_category_id) && (
-              <div className="rounded-xl bg-gray-50 border border-gray-100 px-3.5 py-2.5 flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-medium text-gray-400">Path:</span>
+              <div className="rounded-xl bg-surface-muted border border-border px-3.5 py-2.5 flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-medium text-text-muted">Path:</span>
                 {form.parent_category_id && (
-                  <span className="text-[11px] font-semibold text-gray-700">
+                  <span className="text-[11px] font-semibold text-text-secondary">
                     {lookup(categories, form.parent_category_id, form.parent_category_name)}
                   </span>
                 )}
                 {form.sub_category_id && (
                   <>
-                    <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-gray-300" />
-                    <span className="text-[11px] font-semibold text-gray-700">
+                    <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-text-muted" />
+                    <span className="text-[11px] font-semibold text-text-secondary">
                       {lookup(subCategories, form.sub_category_id, form.sub_category_name)}
                     </span>
                   </>
                 )}
                 {form.sub_sub_category_id && (
                   <>
-                    <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-gray-300" />
-                    <span className="text-[11px] font-semibold text-indigo-600">
+                    <FontAwesomeIcon icon={faChevronRight} className="text-[9px] text-text-muted" />
+                    <span className="text-[11px] font-semibold text-primary">
                       {lookup(subSubCategories, form.sub_sub_category_id, form.sub_sub_category_name)}
                     </span>
                   </>
@@ -933,48 +933,48 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
           <div className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                  Actual Price (₹) {!isView && <span className="text-red-500">*</span>}
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                  Actual Price (₹) {!isView && <span className="text-danger">*</span>}
                 </label>
                 {isView ? (
-                  <div className="text-sm font-bold text-gray-800 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">₹{form.actual_price}</div>
+                  <div className="text-sm font-bold text-text-primary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">₹{form.actual_price}</div>
                 ) : (
                   <Input type="number" min={0} value={form.actual_price} onChange={e => set("actual_price", e.target.value)} placeholder="0" className="h-9 text-xs" />
                 )}
-                {errors.actual_price && <p className="text-[11px] text-red-500 mt-1">{errors.actual_price}</p>}
+                {errors.actual_price && <p className="text-[11px] text-danger mt-1">{errors.actual_price}</p>}
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Sale Price (₹)</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">Sale Price (₹)</label>
                 {isView ? (
-                  <div className="text-sm font-bold text-indigo-700 bg-gray-50/80 px-3.5 py-2 rounded-xl border border-gray-100">{Number(form.sale_price) > 0 ? `₹${form.sale_price}` : "—"}</div>
+                  <div className="text-sm font-bold text-primary bg-surface-muted px-3.5 py-2 rounded-xl border border-border">{Number(form.sale_price) > 0 ? `₹${form.sale_price}` : "—"}</div>
                 ) : (
                   <Input type="number" min={0} value={form.sale_price} onChange={e => set("sale_price", e.target.value)} placeholder="0" className="h-9 text-xs" />
                 )}
-                {errors.sale_price && <p className="text-[11px] text-red-500 mt-1">{errors.sale_price}</p>}
+                {errors.sale_price && <p className="text-[11px] text-danger mt-1">{errors.sale_price}</p>}
               </div>
             </div>
 
             {Number(form.actual_price) > 0 && Number(form.sale_price) > 0 && Number(form.sale_price) < Number(form.actual_price) && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-4 py-3 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-primary flex items-center justify-center">
                   <FontAwesomeIcon icon={faPercent} className="text-xs" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-emerald-700">{Math.round(((form.actual_price - form.sale_price) / form.actual_price) * 100)}% OFF</p>
-                  <p className="text-[11px] text-emerald-600">Customer saves ₹{Number(form.actual_price) - Number(form.sale_price)}</p>
+                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{Math.round(((form.actual_price - form.sale_price) / form.actual_price) * 100)}% OFF</p>
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400">Customer saves ₹{Number(form.actual_price) - Number(form.sale_price)}</p>
                 </div>
               </div>
             )}
 
             {/* Stock + SKU */}
-            <div className="grid grid-cols-2 gap-3 pt-1 border-t border-gray-100">
+            <div className="grid grid-cols-2 gap-3 pt-1 border-t border-border">
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">
-                  Stock {!isView && <span className="text-red-500">*</span>}
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">
+                  Stock {!isView && <span className="text-danger">*</span>}
                 </label>
                 {isView ? (
-                  <div className={`text-xs font-semibold bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100 ${
-                    Number(form.stock) === 0 ? "text-red-500" : "text-gray-800"
+                  <div className={`text-xs font-semibold bg-surface-muted px-3 py-1.5 rounded-xl border border-border ${
+                    Number(form.stock) === 0 ? "text-danger" : "text-text-primary"
                   }`}>{form.stock ?? 0}</div>
                 ) : (
                   <Input
@@ -986,12 +986,12 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                     className="h-9 text-xs"
                   />
                 )}
-                {errors.stock && <p className="text-[11px] text-red-500 mt-1">{errors.stock}</p>}
+                {errors.stock && <p className="text-[11px] text-danger mt-1">{errors.stock}</p>}
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">SKU</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">SKU</label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 font-mono bg-gray-50/80 px-3 py-1.5 rounded-xl border border-gray-100">{form.sku || "—"}</div>
+                  <div className="text-xs text-text-secondary font-mono bg-surface-muted px-3 py-1.5 rounded-xl border border-border">{form.sku || "—"}</div>
                 ) : (
                   <Input
                     value={form.sku}
@@ -1000,15 +1000,15 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                     className="h-9 text-xs font-mono"
                   />
                 )}
-                {errors.sku && <p className="text-[11px] text-red-500 mt-1">{errors.sku}</p>}
+                {errors.sku && <p className="text-[11px] text-danger mt-1">{errors.sku}</p>}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-medium text-gray-500 mb-1 block">Display Order</label>
+                <label className="text-[11px] font-medium text-text-muted mb-1 block">Display Order</label>
                 {isView ? (
-                  <div className="text-xs font-semibold text-gray-700 bg-gray-50/80 px-2.5 py-1.5 rounded-lg border border-gray-100 font-mono">{form.order ?? 0}</div>
+                  <div className="text-xs font-semibold text-text-secondary bg-surface-muted px-2.5 py-1.5 rounded-lg border border-border font-mono">{form.order ?? 0}</div>
                 ) : (
                   <Input type="number" min={0} value={form.order} onChange={e => set("order", Number(e.target.value))} placeholder="0" className="h-8 text-xs" />
                 )}
@@ -1027,10 +1027,10 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
               { field: "long_description", label: "Long Description", rows: 5, placeholder: "Detailed info, features, care instructions…" },
             ].map(({ field, label, rows, placeholder }) => (
               <div key={field}>
-                <label className="text-xs font-semibold text-gray-700 mb-1.5 block">{label}</label>
+                <label className="text-xs font-semibold text-text-secondary mb-1.5 block">{label}</label>
                 {isView ? (
-                  <div className="text-xs text-gray-600 bg-gray-50/80 rounded-xl p-3 border border-gray-100 min-h-[50px] whitespace-pre-wrap leading-relaxed">
-                    {form[field] || <span className="text-gray-400 italic">No content provided.</span>}
+                  <div className="text-xs text-text-secondary bg-surface-muted rounded-xl p-3 border border-border min-h-[50px] whitespace-pre-wrap leading-relaxed">
+                    {form[field] || <span className="text-text-muted italic">No content provided.</span>}
                   </div>
                 ) : (
                   <textarea
@@ -1038,7 +1038,7 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                     value={form[field]}
                     onChange={e => set(field, e.target.value)}
                     placeholder={placeholder}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
+                    className="w-full rounded-xl border border-input bg-input-bg text-text-primary px-3 py-2 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none leading-relaxed"
                   />
                 )}
               </div>
@@ -1051,7 +1051,7 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
         return (
           <div className="space-y-3.5">
             <div>
-              <label className="text-[11px] font-medium text-gray-500 mb-1 block">Status</label>
+              <label className="text-[11px] font-medium text-text-muted mb-1 block">Status</label>
               {isView ? (
                 <div className="pt-0.5"><StatusBadge status={form.status} /></div>
               ) : (
@@ -1064,10 +1064,10 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
               )}
             </div>
 
-            <div className="rounded-xl border border-gray-100 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-gray-100 bg-gray-50/80">
-                <p className="text-xs font-semibold text-gray-600">Product Flags</p>
-                <p className="text-[11px] text-gray-400 mt-0.5">Control visibility in storefront sections</p>
+            <div className="rounded-xl border border-border overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-border bg-surface-muted">
+                <p className="text-xs font-semibold text-text-secondary">Product Flags</p>
+                <p className="text-[11px] text-text-muted mt-0.5">Control visibility in storefront sections</p>
               </div>
               {[
                 { field: "is_featured", label: "Featured", icon: faStar, desc: "Show in Featured section" },
@@ -1075,14 +1075,14 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
                 { field: "is_on_sale", label: "On Sale", icon: faPercent, desc: "Show in Sale / Offers section" },
                 { field: "is_best_selling", label: "Best Selling", icon: faFire, desc: "Show in Best Sellers section" },
               ].map(({ field, label, icon, desc }) => (
-                <div key={field} className="flex items-center justify-between px-4 py-3 border-b border-gray-50 last:border-0 hover:bg-gray-50/60 transition-colors bg-white">
+                <div key={field} className="flex items-center justify-between px-4 py-3 border-b border-border last:border-0 hover:bg-surface-muted/60 transition-colors bg-surface">
                   <div className="flex items-center gap-3">
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs ${form[field] ? "bg-indigo-100 text-indigo-600" : "bg-gray-100 text-gray-400"}`}>
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs ${form[field] ? "bg-emerald-500/15 text-primary" : "bg-surface-muted text-text-muted"}`}>
                       <FontAwesomeIcon icon={icon} />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-gray-700">{label}</p>
-                      <p className="text-[11px] text-gray-400">{desc}</p>
+                      <p className="text-xs font-semibold text-text-primary">{label}</p>
+                      <p className="text-[11px] text-text-muted">{desc}</p>
                     </div>
                   </div>
                   <Toggle checked={!!form[field]} onChange={v => set(field, v)} disabled={isView} />
@@ -1100,17 +1100,17 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl md:max-w-3xl">
         {/* ── Header ── */}
-        <DialogHeader className="border-b border-gray-100 pb-3">
-          <DialogTitle className="text-base font-semibold text-gray-800 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-base font-semibold text-text-primary flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
             {title}
           </DialogTitle>
         </DialogHeader>
 
         {viewLoading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-indigo-600 text-3xl" />
-            <p className="text-xs text-gray-400 font-medium">Loading product details...</p>
+            <FontAwesomeIcon icon={faSpinner} className="animate-spin text-primary text-3xl" />
+            <p className="text-xs text-text-muted font-medium">Loading product details...</p>
           </div>
         ) : (
           /* ── Body: Left image + Right tabs+fields ── */
@@ -1139,15 +1139,16 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
 
             {/* Right Column — Tabs + Fields */}
             <div className="md:col-span-7 flex flex-col min-h-0 min-w-0 overflow-hidden">
-              {/* Compact tab bar */}
-              <div className="flex items-center gap-0.5 border-b border-gray-100 mb-3 shrink-0">
+              {/* Compact tab bar (horizontally scrollable when tabs overflow) */}
+              <div className="flex items-center gap-0.5 border-b border-border mb-3 shrink-0 overflow-x-auto [&::-webkit-scrollbar]:h-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-text-muted">
                 {TABS.map(tab => (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-t-lg text-[11px] font-semibold border-b-2 -mb-[1px] transition-all whitespace-nowrap ${activeTab === tab.id
-                        ? "text-indigo-600 border-indigo-600 bg-indigo-50/50"
-                        : "text-gray-500 border-transparent hover:text-gray-700 hover:bg-gray-50"
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-t-lg text-[11px] font-semibold border-b-2 -mb-[1px] transition-all whitespace-nowrap shrink-0 cursor-pointer ${activeTab === tab.id
+                        ? "text-primary border-primary bg-emerald-500/10"
+                        : "text-text-muted border-transparent hover:text-text-primary hover:bg-surface-muted"
                       }`}
                   >
                     <FontAwesomeIcon icon={tab.icon} className="text-[9px]" />
@@ -1158,7 +1159,7 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
               </div>
 
               {/* Scrollable tab content */}
-              <div className="flex-1 overflow-y-auto max-h-[340px] pr-0.5 min-w-0 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-200 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-gray-300">
+              <div className="flex-1 overflow-y-auto max-h-[340px] pr-0.5 min-w-0 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-text-muted">
                 <div className="min-w-0 w-full">
                   {renderTab()}
                 </div>
@@ -1168,12 +1169,12 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
         )}
 
         {/* ── Footer ── */}
-        <DialogFooter className="mt-4 pt-3 border-t border-gray-100">
+        <DialogFooter className="mt-4 pt-3 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
             {isView ? "Close" : "Cancel"}
           </Button>
           {!isView && !viewLoading && (
-            <Button size="sm" onClick={handleSave} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+            <Button size="sm" onClick={handleSave} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground shadow-sm">
               {mode === "create" ? "Create Product" : "Save Changes"}
             </Button>
           )}
@@ -1454,7 +1455,7 @@ export default function ProductsSection() {
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="relative flex-1 max-w-xs">
-          <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+          <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-xs" />
           <Input
             placeholder="Search products…"
             value={search}
@@ -1466,22 +1467,22 @@ export default function ProductsSection() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400 select-none">{selectedIds.size} selected</span>
+          <span className="text-xs text-text-muted select-none">{selectedIds.size} selected</span>
           <button
             disabled={selectedIds.size === 0}
             onClick={handleBulkChangeStatus}
-            className="h-8 px-3 rounded-md border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:border-indigo-300 hover:text-indigo-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-8 px-3 rounded-md border border-border bg-surface text-xs font-medium text-text-secondary hover:border-primary hover:text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Change Status
           </button>
           <button
             disabled={selectedIds.size === 0}
             onClick={() => setPendingDelete({ ids: Array.from(selectedIds), label: `${selectedIds.size} selected product(s)` })}
-            className="h-8 px-3 rounded-md border border-red-200 bg-red-50 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-8 px-3 rounded-md border border-red-500/25 bg-red-500/10 text-xs font-medium text-danger hover:bg-red-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Delete
           </button>
-          <Button size="sm" onClick={() => setModal({ mode: "create" })} className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5">
+          <Button size="sm" onClick={() => setModal({ mode: "create" })} className="text-xs bg-primary hover:bg-emerald-700 text-primary-foreground gap-1.5">
             <FontAwesomeIcon icon={faPlus} className="text-[10px]" /> Add Product
           </Button>
         </div>
@@ -1489,28 +1490,28 @@ export default function ProductsSection() {
 
       {/* API error banner */}
       {apiError && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-600">
+        <div className="rounded-lg bg-red-500/10 border border-red-500/25 px-4 py-2.5 text-xs text-danger">
           ⚠ Could not load from API — check your backend. ({apiError})
         </div>
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-auto flex-1 min-h-0">
+      <div className="bg-surface rounded-xl border border-border shadow-sm overflow-auto flex-1 min-h-0">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-100 bg-gray-50/60">
+            <tr className="border-b border-border bg-table-header">
               <th className="w-10 px-4 py-3">
-                <input type="checkbox" checked={filtered.length > 0 && filtered.every(i => selectedIds.has(i.id))} onChange={handleSelectAll} className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer" />
+                <input type="checkbox" checked={filtered.length > 0 && filtered.every(i => selectedIds.has(i.id))} onChange={handleSelectAll} className="w-3.5 h-3.5 rounded border-border accent-primary cursor-pointer" />
               </th>
               {["S.No", "Image", "Product", "Category", "Colours", "Stock", "Price", "Flags", "Status", "Actions"].map(h => (
-                <th key={h} className="text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wide px-4 py-3 whitespace-nowrap">{h}</th>
+                <th key={h} className="text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide px-4 py-3 whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={11} className="text-center py-14 text-xs text-gray-400 animate-pulse">
+                <td colSpan={11} className="text-center py-14 text-xs text-text-muted animate-pulse">
                   Loading products…
                 </td>
               </tr>
@@ -1518,64 +1519,64 @@ export default function ProductsSection() {
               <tr>
                 <td colSpan={11} className="text-center py-14">
                   <div className="flex flex-col items-center gap-2">
-                    <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-300">
+                    <div className="w-10 h-10 rounded-full bg-surface-muted flex items-center justify-center text-text-muted">
                       <FontAwesomeIcon icon={faBoxOpen} className="text-lg" />
                     </div>
-                    <p className="text-sm text-gray-400">No products found</p>
+                    <p className="text-sm text-text-muted">No products found</p>
                   </div>
                 </td>
               </tr>
             ) : (
               filtered.map((item, index) => (
-                <tr key={item.id} className="hover:bg-gray-50/60 transition-colors">
+                <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
                   <td className="w-10 px-4 py-3">
-                    <input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => handleSelectRow(item.id)} className="w-3.5 h-3.5 rounded border-gray-300 accent-indigo-600 cursor-pointer" />
+                    <input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => handleSelectRow(item.id)} className="w-3.5 h-3.5 rounded border-border accent-primary cursor-pointer" />
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-400 text-center">{index + 1}</td>
+                  <td className="px-4 py-3 text-xs text-text-muted text-center">{index + 1}</td>
                   <td className="px-4 py-3"><ProductThumb src={item.imagePreview} name={item.name} /></td>
                   <td className="px-4 py-3">
-                    <p className="text-xs font-semibold text-gray-800 whitespace-nowrap">{item.name}</p>
-                    {item.code && <p className="text-[11px] text-gray-400 font-mono mt-0.5">{item.code}</p>}
+                    <p className="text-xs font-semibold text-text-primary whitespace-nowrap">{item.name}</p>
+                    {item.code && <p className="text-[11px] text-text-muted font-mono mt-0.5">{item.code}</p>}
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">
+                  <td className="px-4 py-3 text-xs text-text-secondary whitespace-nowrap">
                     {item.parent_category_name || (item.parent_category_id ? "Category" : "—")}
-                    {item.sub_category_name && <span className="text-gray-400 text-[10px]"> / {item.sub_category_name}</span>}
+                    {item.sub_category_name && <span className="text-text-muted text-[10px]"> / {item.sub_category_name}</span>}
                   </td>
                   {/* Colours swatches */}
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-0.5">
                       {(item.colour_ids ?? []).length === 0 ? (
-                        <span className="text-[11px] text-gray-400">—</span>
+                        <span className="text-[11px] text-text-muted">—</span>
                       ) : (
                         (item.colour_ids ?? []).slice(0, 5).map((c, ci) => (
                           <span
                             key={ci}
                             title={c.name || c.id}
-                            className="w-4 h-4 rounded-full border border-white shadow-sm shrink-0 -ml-1 first:ml-0"
+                            className="w-4 h-4 rounded-full border border-white dark:border-white/30 shadow-sm shrink-0 -ml-1 first:ml-0"
                             style={{ backgroundColor: c.hex || "#ccc" }}
                           />
                         ))
                       )}
                       {(item.colour_ids ?? []).length > 5 && (
-                        <span className="text-[10px] text-gray-400 ml-1">+{item.colour_ids.length - 5}</span>
+                        <span className="text-[10px] text-text-muted ml-1">+{item.colour_ids.length - 5}</span>
                       )}
                     </div>
                   </td>
                   {/* Stock */}
                   <td className="px-4 py-3">
-                    <span className={`text-xs font-semibold ${Number(item.stock) === 0 ? "text-red-500" : "text-gray-700"}`}>
+                    <span className={`text-xs font-semibold ${Number(item.stock) === 0 ? "text-danger" : "text-text-primary"}`}>
                       {item.stock ?? 0}
                     </span>
-                    {item.sku && <p className="text-[10px] text-gray-400 font-mono mt-0.5">{item.sku}</p>}
+                    {item.sku && <p className="text-[10px] text-text-muted font-mono mt-0.5">{item.sku}</p>}
                   </td>
                   <td className="px-4 py-3">
                     {Number(item.sale_price) > 0 ? (
                       <div>
-                        <span className="text-xs font-bold text-indigo-700 block">₹{item.sale_price}</span>
-                        <span className="text-[11px] text-gray-400 line-through">₹{item.actual_price}</span>
+                        <span className="text-xs font-bold text-primary block">₹{item.sale_price}</span>
+                        <span className="text-[11px] text-text-muted line-through">₹{item.actual_price}</span>
                       </div>
                     ) : (
-                      <span className="text-xs font-semibold text-gray-800">₹{item.actual_price}</span>
+                      <span className="text-xs font-semibold text-text-primary">₹{item.actual_price}</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -1589,20 +1590,20 @@ export default function ProductsSection() {
                   <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
-                      <button onClick={() => setModal({ mode: "view", item })} title="View" className="w-7 h-7 rounded-md bg-blue-50 text-blue-500 flex items-center justify-center hover:bg-blue-100 transition-colors">
+                      <button onClick={() => setModal({ mode: "view", item })} title="View" className="w-7 h-7 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center hover:bg-blue-500/20 transition-colors">
                         <FontAwesomeIcon icon={faEye} className="text-xs" />
                       </button>
-                      <button onClick={() => setModal({ mode: "edit", item })} title="Edit" className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 transition-colors">
+                      <button onClick={() => setModal({ mode: "edit", item })} title="Edit" className="w-7 h-7 rounded-md bg-emerald-500/10 text-primary flex items-center justify-center hover:bg-emerald-500/20 transition-colors">
                         <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
                       </button>
                       <button
                         onClick={() => handleRowChangeStatus(item)}
                         title={item.status === "Active" ? "Set Inactive" : "Set Active"}
-                        className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${item.status === "Active" ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100" : "bg-gray-100 text-gray-400 hover:bg-gray-200"}`}
+                        className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${item.status === "Active" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20" : "bg-surface-muted text-text-muted hover:bg-border"}`}
                       >
                         <FontAwesomeIcon icon={faToggleOn} className="text-xs" />
                       </button>
-                      <button onClick={() => setPendingDelete({ ids: [item.id], label: item.name })} title="Delete" className="w-7 h-7 rounded-md bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 transition-colors">
+                      <button onClick={() => setPendingDelete({ ids: [item.id], label: item.name })} title="Delete" className="w-7 h-7 rounded-md bg-red-500/10 text-danger flex items-center justify-center hover:bg-red-500/20 transition-colors">
                         <FontAwesomeIcon icon={faTrash} className="text-xs" />
                       </button>
                     </div>
