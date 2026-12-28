@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
@@ -81,7 +82,7 @@ function WhyChooseUsModal({ mode, item, serverErrors, onInvalidImage, onSave, on
             id: d._id,
             heading: d.heading,
             description: d.description,
-            imagePreview: baseUrl + d.image,
+            imagePreview: resolveImageUrl(baseUrl, d.image),
             order: d.order ?? "",
             status: d.status === true ? "Active" : "Inactive",
             image: null,
@@ -281,7 +282,7 @@ export default function WhyChooseUsSection() {
           id: d._id ?? "",
           heading: d.heading ?? "",
           description: d.description ?? "",
-          imageUrl: d.image ? baseUrl + d.image : "",
+          imageUrl: d.image ? resolveImageUrl(baseUrl, d.image) : "",
           order: d.order ?? "",
           status: d.status === true ? "Active" : "Inactive",
         }));

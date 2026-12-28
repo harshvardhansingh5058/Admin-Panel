@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import React, { useState, useEffect, useRef } from 'react'
 import { adminApi as api, clearToken, initAuthHeader } from '@/lib/adminApi'
@@ -121,8 +122,8 @@ export default function AdminProfile() {
           country:        d.country        || '',
           pincode:        d.pincode        || '',
         }
-        // Build full image URL: baseUrl + path
-        const fullImgUrl = d.profileImage ? baseUrl + d.profileImage : ''
+        // Build full image URL: resolveImageUrl(baseUrl, path)
+        const fullImgUrl = d.profileImage ? resolveImageUrl(baseUrl, d.profileImage) : ''
         if (fullImgUrl) {
           setImgPreview(fullImgUrl)
           savedImgPreview.current = fullImgUrl   // save full URL for Cancel restore
@@ -199,11 +200,11 @@ export default function AdminProfile() {
           country:        updated.country        || p.country,
           pincode:        updated.pincode        || p.pincode,
         }))
-        // baseUrl + image path — same as brands: baseUrl + b.image
+        // resolveImageUrl(baseUrl, image) path — same as brands: resolveImageUrl(baseUrl, b.image)
         if (updated.profileImage) {
           fullImgUrl = updated.profileImage.startsWith('http')
             ? updated.profileImage
-            : baseUrl + updated.profileImage
+            : resolveImageUrl(baseUrl, updated.profileImage)
           setImgPreview(fullImgUrl)
           savedImgPreview.current = fullImgUrl   // update snapshot after save
         }

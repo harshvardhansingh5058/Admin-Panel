@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
@@ -81,7 +82,7 @@ function SliderModal({ mode, item, serverErrors, onInvalidImage, onSave, onClose
           setForm({
             id: d._id,
             name: d.name ?? "",
-            imagePreview: d.image ? baseUrl + d.image : "",
+            imagePreview: d.image ? resolveImageUrl(baseUrl, d.image) : "",
             order: d.order ?? 0,
             status: d.status === true ? "Active" : "Inactive",
             image: null,
@@ -291,7 +292,7 @@ export default function SlidersSection() {
         const data = (res.data._data ?? []).map((d) => ({
           id: d._id ?? "",
           name: d.name ?? "",
-          imageUrl: d.image ? baseUrl + d.image : "",
+          imageUrl: d.image ? resolveImageUrl(baseUrl, d.image) : "",
           order: d.order ?? 0,
           status: d.status === true ? "Active" : "Inactive",
         }));

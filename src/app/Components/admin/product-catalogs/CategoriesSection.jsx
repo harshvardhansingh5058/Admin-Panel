@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
@@ -92,7 +93,7 @@ function MainCategoryModal({ mode, item, serverErrors, onInvalidImage, onSave, o
             name: d.name ?? "",
             description: d.description ?? "",
             slug: d.slug ?? "",
-            imagePreview: d.image ? baseUrl + d.image : "",
+            imagePreview: d.image ? resolveImageUrl(baseUrl, d.image) : "",
             order: d.order ?? 0,
             status: d.status === true ? "Active" : "Inactive",
             image: null,
@@ -307,7 +308,7 @@ function SubCategoryModal({ mode, item, categories, serverErrors, onInvalidImage
             parentId: d.parent_category_id ?? "",
             description: d.description ?? "",
             slug: d.slug ?? "",
-            imagePreview: d.image ? baseUrl + d.image : "",
+            imagePreview: d.image ? resolveImageUrl(baseUrl, d.image) : "",
             order: d.order ?? 0,
             status: d.status === true ? "Active" : "Inactive",
             image: null,
@@ -571,7 +572,7 @@ function SubSubCategoryModal({ mode, item, categories, subCategories, serverErro
             parentId: pId,
             description: d.description ?? "",
             slug: d.slug ?? "",
-            imagePreview: d.image ? baseUrl + d.image : "",
+            imagePreview: d.image ? resolveImageUrl(baseUrl, d.image) : "",
             order: d.order ?? 0,
             status: d.status === true ? "Active" : "Inactive",
             image: null,
@@ -950,8 +951,8 @@ export default function CategoriesSection() {
           name: c.name ?? "",
           description: c.description ?? "",
           slug: c.slug ?? "",
-          imageUrl: c.image ? catBaseUrl + c.image : "",
-          imagePreview: c.image ? catBaseUrl + c.image : "",
+          imageUrl: c.image ? resolveImageUrl(catBaseUrl, c.image) : "",
+          imagePreview: c.image ? resolveImageUrl(catBaseUrl, c.image) : "",
           status: c.status === true || c.status === "Active" ? "Active" : "Inactive",
           order: c.order ?? 0,
         }));
@@ -991,8 +992,8 @@ export default function CategoriesSection() {
               parentCategoryName: pName,
               description: sc.description ?? "",
               slug: sc.slug ?? "",
-              imageUrl: sc.image ? subBaseUrl + sc.image : "",
-              imagePreview: sc.image ? subBaseUrl + sc.image : "",
+              imageUrl: sc.image ? resolveImageUrl(subBaseUrl, sc.image) : "",
+              imagePreview: sc.image ? resolveImageUrl(subBaseUrl, sc.image) : "",
               status: sc.status === true ? "Active" : "Inactive",
               order: sc.order ?? 0,
             };
@@ -1054,8 +1055,8 @@ export default function CategoriesSection() {
               parentName: pName,
               description: ssc.description ?? "",
               slug: ssc.slug ?? "",
-              imageUrl: ssc.image ? subSubBaseUrl + ssc.image : "",
-              imagePreview: ssc.image ? subSubBaseUrl + ssc.image : "",
+              imageUrl: ssc.image ? resolveImageUrl(subSubBaseUrl, ssc.image) : "",
+              imagePreview: ssc.image ? resolveImageUrl(subSubBaseUrl, ssc.image) : "",
               status: ssc.status === true ? "Active" : "Inactive",
               order: ssc.order ?? 0,
             };

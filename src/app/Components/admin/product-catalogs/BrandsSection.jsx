@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
@@ -235,7 +236,7 @@ export default function BrandsSection() {
           id: b._id ?? "",
           name: b.name ?? "",
           slug: b.slug ?? "",
-          imageUrl: b.image ? baseUrl + b.image : "",
+          imageUrl: b.image ? resolveImageUrl(baseUrl, b.image) : "",
           status: b.status === true ? "Active" : "Inactive",
           order: b.order ?? 0,
         }));

@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import axios from "axios";
@@ -420,10 +421,10 @@ function ProductModal({ mode, item, serverErrors, onInvalidImage, onSave, onClos
               is_on_sale: d.is_on_sale ?? prev.is_on_sale,
               is_best_selling: d.is_best_selling ?? prev.is_best_selling,
               status: d.status === true ? "Active" : d.status === false ? "Inactive" : (d.status ?? prev.status),
-              imagePreview: d.image ? (baseUrl ? baseUrl + d.image : d.image) : prev.imagePreview,
+              imagePreview: d.image ? (baseUrl ? resolveImageUrl(baseUrl, d.image) : d.image) : prev.imagePreview,
             }));
             if (Array.isArray(d.images) && d.images.length > 0) {
-              setImagePreviews(d.images.map(img => baseUrl ? baseUrl + img : img));
+              setImagePreviews(d.images.map(img => baseUrl ? resolveImageUrl(baseUrl, img) : img));
             }
           }
         } catch (err) {
@@ -1245,8 +1246,8 @@ export default function ProductsSection() {
           name: p.name ?? "",
           slug: p.slug ?? "",
           code: p.code ?? "",
-          imagePreview: p.image ? baseUrl + p.image : "",
-          imagePreviews: Array.isArray(p.images) ? p.images.map(img => baseUrl + img) : [],
+          imagePreview: p.image ? resolveImageUrl(baseUrl, p.image) : "",
+          imagePreviews: Array.isArray(p.images) ? p.images.map(img => resolveImageUrl(baseUrl, img)) : [],
           parent_category_id: String(p.parent_category_id?._id ?? p.parent_category_id ?? ""),
           parent_category_name: typeof p.parent_category_id === "object" ? (p.parent_category_id?.name ?? p.parent_category_id?.title ?? "") : (p.parent_category_name ?? ""),
           sub_category_id: String(p.sub_category_id?._id ?? p.sub_category_id ?? ""),

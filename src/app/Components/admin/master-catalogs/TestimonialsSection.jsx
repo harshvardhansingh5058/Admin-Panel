@@ -1,4 +1,5 @@
 'use client'
+import { resolveImageUrl } from '@/lib/imageUrl';
 
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
@@ -94,7 +95,7 @@ function TestimonialModal({ mode, item, serverErrors, onInvalidImage, onSave, on
             id: d._id,
             name: d.name ?? "",
             designation: d.designation ?? "",
-            imagePreview: d.image ? baseUrl + d.image : "",
+            imagePreview: d.image ? resolveImageUrl(baseUrl, d.image) : "",
             rating: String(d.rating ?? 5),
             review: d.message ?? "",
             status: d.status === true ? "Active" : "Inactive",
@@ -329,7 +330,7 @@ export default function TestimonialsSection() {
           id: d._id ?? "",
           name: d.name ?? "",
           designation: d.designation ?? "",
-          imageUrl: d.image ? baseUrl + d.image : "",
+          imageUrl: d.image ? resolveImageUrl(baseUrl, d.image) : "",
           rating: d.rating ?? 5,
           review: d.message ?? "",
           status: d.status === true ? "Active" : "Inactive",
