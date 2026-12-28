@@ -11,6 +11,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { getToken } from "@/lib/adminApi";
 import { getApiError, getApiSuccess, isApiSuccess } from "@/lib/apiError";
+import { resolveImageUrl } from "@/lib/imageUrl";
 import AdminToast from "../shared/AdminToast";
 import UsersTable from "./UsersTable";
 
@@ -83,6 +84,7 @@ export default function UserManagementPage() {
 
       const res = await axios.post(`${USERS_API}/view`, body, { headers: authHeaders() });
       const raw = res.data?._data ?? [];
+      const baseUrl = res.data?._baseUrl ?? "";
       const pag = res.data?._paginate;
 
       const rows = (Array.isArray(raw) ? raw : []).map((u) => {
@@ -98,7 +100,7 @@ export default function UserManagementPage() {
           name: u.name ?? "Unnamed User",
           email: u.email ?? "",
           phone: u.phone ?? "",
-          avatar: u.avatar ?? "",
+          avatar: resolveImageUrl(baseUrl, u.avatar ?? ""),
           role: u.role ?? "user",
           location,
           addressCount: addresses.length,

@@ -295,9 +295,19 @@ export default function UsersTable({
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
                           <div
-                            className="w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 bg-emerald-500/15 text-primary"
+                            className="relative w-8 h-8 rounded-full overflow-hidden font-bold text-xs flex items-center justify-center shrink-0 bg-emerald-500/15 text-primary border border-border"
                           >
-                            {account.name?.[0]?.toUpperCase() || "U"}
+                            <span>{account.name?.[0]?.toUpperCase() || "U"}</span>
+                            {account.avatar && (
+                              <img
+                                src={account.avatar}
+                                alt={account.name || "User avatar"}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                }}
+                                className="absolute inset-0 w-full h-full object-cover"
+                              />
+                            )}
                           </div>
                           <div>
                             <div className="font-semibold text-text-primary flex items-center gap-1.5">
