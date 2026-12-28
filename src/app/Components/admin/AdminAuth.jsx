@@ -142,7 +142,7 @@ function FacebookIcon() {
 }
 
 // ── Shared field component ────────────────────────────────────────────────────
-function Field({ id, type = 'text', placeholder, optional, value, onChange, suffix, error }) {
+function Field({ id, name, type = 'text', placeholder, optional, value, onChange, suffix, error, autoComplete = 'on' }) {
   return (
     <div>
       {optional && (
@@ -151,11 +151,12 @@ function Field({ id, type = 'text', placeholder, optional, value, onChange, suff
       <div className="relative">
         <input
           id={id}
+          name={name}
           type={type}
           placeholder={placeholder}
           value={value}
           onChange={onChange}
-          autoComplete="off"
+          autoComplete={autoComplete}
           className={`
             w-full h-10 px-3 pr-9 text-sm rounded-lg border
             bg-input-bg text-text-primary placeholder:text-text-muted
@@ -401,10 +402,12 @@ function LoginForm() {
       {apiError && (
         <p className="text-[11px] text-danger bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2">{apiError}</p>
       )}
-      <Field id="login-email" type="email" placeholder="Email Address" value={form.email} onChange={set('email')} error={errors.email} />
+      <Field id="login-email" name="email" type="email" autoComplete="email" placeholder="Email Address" value={form.email} onChange={set('email')} error={errors.email} />
       <Field
         id="login-password"
+        name="password"
         type={showPass ? 'text' : 'password'}
+        autoComplete="current-password"
         placeholder="Password"
         value={form.password}
         onChange={set('password')}
@@ -502,7 +505,9 @@ function ForgotPasswordForm({ onBackToLogin }) {
           <p className="text-xs text-text-muted">Enter your registered email. We'll send you a password reset link.</p>
           <Field
             id="forgot-email"
+            name="email"
             type="email"
+            autoComplete="email"
             placeholder="Email Address"
             value={email}
             onChange={(e) => { setEmail(e.target.value); if (error) setError('') }}
