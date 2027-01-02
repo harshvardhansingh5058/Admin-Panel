@@ -3,6 +3,9 @@
 import React from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faBan,
+  faCheck,
+  faEnvelope,
   faPenToSquare,
   faTrash,
   faMagnifyingGlass,
@@ -22,6 +25,7 @@ import {
   faTriangleExclamation,
   faArrowRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
+import { UserBlockBadge, getUserBlockStatus } from "../shared/UserActionModals";
 
 // ── Badges styling ─────────────────────────────────────────────────────────────
 const roleBadgeStyles = {
@@ -76,15 +80,20 @@ export default function UsersTable({
   onAddNew,
   onEdit,
   onDelete,
+  onBlockUser,
+  onUnblockUser,
+  onEmailUser,
 }) {
   const isAdminTab = tab === "admins";
+  const showUserActions = Boolean(onBlockUser || onUnblockUser || onEmailUser);
+  const showActionCol = !hideEditDelete || showUserActions;
   const totalPages = Math.max(1, totalPagesProp ?? Math.ceil(totalCount / perPage));
   const startItem = totalCount === 0 ? 0 : (page - 1) * perPage + 1;
   const endItem = Math.min(page * perPage, totalCount);
 
   const allSelected = accounts.length > 0 && accounts.every((a) => selectedIds.has(a.id));
   const selectedCount = selectedIds.size;
-  const colSpan = hideEditDelete ? 7 : 8;
+  const colSpan = showActionCol ? 8 : 7;
 
   const getPageNumbers = () => {
     if (totalPages <= 7) {
@@ -257,7 +266,7 @@ export default function UsersTable({
                 <th className="py-3 px-4">{isAdminTab ? "Permissions" : hideTierFilter ? "Address" : "Orders & Activity"}</th>
                 <th className="py-3 px-4 text-center">Status</th>
                 <th className="py-3 px-4">{isAdminTab ? "Last Active" : "Joined Date"}</th>
-                {!hideEditDelete && <th className="py-3 px-4 text-center">Action</th>}
+                {showActionCol && <th className="py-3 px-4 text-center">Action</th>}
               </tr>
             </thead>
 
@@ -401,6 +410,7 @@ export default function UsersTable({
                           >
                             {account.status}
                           </span>
+                          <UserBlockBadge user={account} />
                           <button
                             type="button"
                             disabled={isToggling}
@@ -429,25 +439,72 @@ export default function UsersTable({
                       </td>
 
                       {/* Action buttons */}
-                      {!hideEditDelete && (
+                      {showActionCol && (
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onEdit(account)}
-                              title="Edit Account"
-                              className="w-7 h-7 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-primary flex items-center justify-center transition cursor-pointer"
-                            >
-                              <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onDelete(account)}
-                              title="Delete Account"
-                              className="w-7 h-7 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-danger flex items-center justify-center transition cursor-pointer"
-                            >
-                              <FontAwesomeIcon icon={faTrash} className="text-xs" />
-                            </button>
+                            {showUserActions && (() => {
+                              const block = getUserBlockStatus(account);
+                              return (
+                                <>
+                                  {block.isBlocked ? (
+                                    onUnblockUser && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onUnblockUser(account)}
+                                        title="Unblock User"
+                                        className="h-7 px-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-primary text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                                      >
+                                        <FontAwesomeIcon icon={faCheck} className="text-[10px]" />
+                                        <span>Unblock</span>
+                                      </button>
+                                    )
+                                  ) : (
+                                    onBlockUser && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onBlockUser(account)}
+                                        title="Block User"
+                                        className="h-7 px-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-danger text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                                      >
+                                        <FontAwesomeIcon icon={faBan} className="text-[10px]" />
+                                        <span>Block</span>
+                                      </button>
+                                    )
+                                  )}
+                                  {onEmailUser && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onEmailUser(account)}
+                                      title="Send Email"
+                                      className="h-7 px-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[11px] font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                                    >
+                                      <FontAwesomeIcon icon={faEnvelope} className="text-[10px]" />
+                                      <span>Send Email</span>
+                                    </button>
+                                  )}
+                                </>
+                              );
+                            })()}
+                            {!hideEditDelete && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onEdit(account)}
+                                  title="Edit Account"
+                                  className="w-7 h-7 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-primary flex items-center justify-center transition cursor-pointer"
+                                >
+                                  <FontAwesomeIcon icon={faPenToSquare} className="text-xs" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDelete(account)}
+                                  title="Delete Account"
+                                  className="w-7 h-7 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-danger flex items-center justify-center transition cursor-pointer"
+                                >
+                                  <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       )}

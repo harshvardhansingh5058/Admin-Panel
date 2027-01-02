@@ -3,6 +3,7 @@ import { useState, useEffect, Suspense } from "react";
 import {
   faHouse,
   faUsers,
+  faBagShopping,
   faLocationDot,
   faLayerGroup,
   faBoxOpen,
@@ -19,6 +20,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 const links = [
   { label: "Dashboard", href: "/admin-panel", icon: faHouse },
+  { label: "Orders", href: "/admin-panel/orders", icon: faBagShopping },
   {
     label: "Users Management",
     href: "/admin-panel/user-management",

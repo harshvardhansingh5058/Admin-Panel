@@ -13,6 +13,11 @@ import { getToken } from "@/lib/adminApi";
 import { getApiError, getApiSuccess, isApiSuccess } from "@/lib/apiError";
 import { resolveImageUrl } from "@/lib/imageUrl";
 import AdminToast from "../shared/AdminToast";
+import {
+  BlockUserModal,
+  EmailUserModal,
+  UnblockUserModal,
+} from "../shared/UserActionModals";
 import UsersTable from "./UsersTable";
 
 const USERS_API = process.env.NEXT_PUBLIC_USER_API_BASE || "http://localhost:8000/api/admin/users";
@@ -41,6 +46,10 @@ export default function UserManagementPage() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [togglingIds, setTogglingIds] = useState(new Set());
   const [bulkUpdating, setBulkUpdating] = useState(false);
+
+  const [blockTarget, setBlockTarget] = useState(null);
+  const [unblockTarget, setUnblockTarget] = useState(null);
+  const [emailTarget, setEmailTarget] = useState(null);
 
   // Toast state
   const [toast, setToast] = useState(null);
@@ -105,6 +114,9 @@ export default function UserManagementPage() {
           location,
           addressCount: addresses.length,
           status: isActive ? "Active" : "Inactive",
+          blockedUntil: u.blockedUntil ?? null,
+          isPermanentlyBlocked: Boolean(u.isPermanentlyBlocked),
+          blockReason: u.blockReason ?? "",
           joinDate: u.createdAt
             ? new Date(u.createdAt).toLocaleDateString("en-US", {
                 month: "short",
@@ -310,7 +322,42 @@ export default function UserManagementPage() {
         onToggleSelectRow={handleToggleSelectRow}
         onToggleStatus={handleToggleStatus}
         onBulkChangeStatus={handleBulkChangeStatus}
+        onBlockUser={(acc) => setBlockTarget(acc)}
+        onUnblockUser={(acc) => setUnblockTarget(acc)}
+        onEmailUser={(acc) => setEmailTarget(acc)}
       />
+
+      {/* ── Block / Unblock / Email Modals ── */}
+      {blockTarget && (
+        <BlockUserModal
+          user={blockTarget}
+          onClose={() => setBlockTarget(null)}
+          onSuccess={(_, msg) => {
+            showToast(msg, "success");
+            setRefresh((n) => n + 1);
+          }}
+          onError={(msg) => showToast(msg, "error")}
+        />
+      )}
+      {unblockTarget && (
+        <UnblockUserModal
+          user={unblockTarget}
+          onClose={() => setUnblockTarget(null)}
+          onSuccess={(_, msg) => {
+            showToast(msg, "success");
+            setRefresh((n) => n + 1);
+          }}
+          onError={(msg) => showToast(msg, "error")}
+        />
+      )}
+      {emailTarget && (
+        <EmailUserModal
+          user={emailTarget}
+          onClose={() => setEmailTarget(null)}
+          onSuccess={(msg) => showToast(msg, "success")}
+          onError={(msg) => showToast(msg, "error")}
+        />
+      )}
 
       {/* ── Toast Notification ── */}
       <AdminToast toast={toast} onClose={() => setToast(null)} />
